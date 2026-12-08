@@ -169,7 +169,7 @@ input[type=password]{font:inherit;font-size:22px;letter-spacing:.4em;text-align:
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SOURCES = {lecker:'lecker.de',foodwithlove:'foodwithlove.de',emmi:'emmikochteinfach.de',madamecuisine:'madamecuisine.de',eut:'essen-und-trinken.de',malteskitchen:'malteskitchen.de',eatsmarter:'eatsmarter.de',jamieoliver:'jamieoliver.com'};
+const SOURCES = {lecker:'lecker.de',foodwithlove:'foodwithlove.de',emmi:'emmikochteinfach.de',madamecuisine:'madamecuisine.de',eut:'essen-und-trinken.de',malteskitchen:'malteskitchen.de',eatsmarter:'eatsmarter.de',jamieoliver:'jamieoliver.com',hellofresh:'hellofresh.de',rewe:'rewe.de',foodboom:'foodboom.de'};
 const VOTE_ICON = {yes:'✓', no:'✕', heart:'♥'};
 let me = null, partner = null, deck = null, queue = [], busy = false;
 

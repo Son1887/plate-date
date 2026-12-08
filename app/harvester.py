@@ -188,7 +188,7 @@ def next_pages(links: list[str], start_url: str) -> list[str]:
         if not same_site(l, start_url):
             continue
         p = urlparse(l)
-        m = re.search(r"/(?:page|seite)/(\d+)", p.path) or re.search(r"(?:^|&)(?:page|seite)=(\d+)", p.query)
+        m = re.search(r"/(?:page|seite)/(\d+)", p.path) or re.search(r"(?:^|&)(?:page|seite|pagenumber|p)=(\d+)", p.query, re.I)
         if m:
             n = int(m.group(1))
             if 0 < n <= 60:

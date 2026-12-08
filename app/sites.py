@@ -69,4 +69,36 @@ SITES = [
     },
 ]
 
+SITES += [
+    {
+        "key": "hellofresh",
+        "name": "hellofresh.de",
+        "base": "https://www.hellofresh.de",
+        "lang": "de",
+        "start_urls": ["https://www.hellofresh.de/recipes/vegetarische-rezepte"],
+        # /recipes/<name>-<24-stellige ID>
+        "recipe_pattern": r"^/recipes/[a-z0-9-]+-[0-9a-f]{24}/?$",
+    },
+    {
+        "key": "rewe",
+        "name": "rewe.de",
+        "base": "https://www.rewe.de",
+        "lang": "de",
+        "start_urls": [
+            "https://www.rewe.de/rezeptsammlung/einfach-abendessen/",
+            "https://www.rewe.de/rezeptsammlung/curry-vegetarisch/",
+            "https://www.rewe.de/rezeptsammlung/reis-vegetarisch/",
+        ],
+        "recipe_pattern": r"^/rezepte/[a-z0-9_-]+/?$",
+    },
+    {
+        "key": "foodboom",
+        "name": "foodboom.de",
+        "base": "https://www.foodboom.de",
+        "lang": "de",
+        # Übersichtsseiten werden per JavaScript geladen, daher nur über die Sitemap
+        "start_urls": [],
+    },
+]
+
 SITES_BY_KEY = {s["key"]: s for s in SITES}
