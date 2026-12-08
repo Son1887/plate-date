@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F0E6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plate Date">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="icon" href="/static/icon-192.png">
+<title>Plate Date</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F0E6;--card:#FFFCF7;--ink:#2B2420;--muted:#6B5D52;--line:#E6DCCD;--line2:#D8CBB8;--terra:#B8553A;--terra-ink:#8A3B22;--terra-bg:#F3E1D6;--olive:#5E6E2C;--olive-ink:#4F5B26;--olive-bg:#E4E8D3;--photo:#D9C3A5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;overscroll-behavior:none}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--terra-ink)}
+.shell{max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:none;flex-direction:column}
+.view.on{display:flex}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 20px 24px}
+nav.tabs{border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+nav.tabs button{background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:var(--muted);min-width:80px;min-height:44px;padding:4px}
+nav.tabs button.on{color:var(--terra-ink)}
+.top{padding:22px 24px 0;display:flex;flex-direction:column;gap:12px}
+.top .row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.top h1{font-size:28px;line-height:1.1}
+.prog{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
+.prog b{font-size:14px}
+.prog span{font-size:12px;color:var(--muted)}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:4px;background:var(--terra);border-radius:2px;width:0;transition:width .3s}
+.stage{position:relative;flex:1;min-height:0;margin:16px 24px 0}
+.card{position:absolute;inset:0;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;perspective:1400px}
+.card.behind{transform:translateY(10px) scale(.96);opacity:.9;pointer-events:none}
+.flip{position:absolute;inset:0;transition:transform .45s;transform-style:preserve-3d}
+.card.flipped .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;background:var(--card);border-radius:22px;box-shadow:0 10px 30px rgba(80,55,35,.14);overflow:hidden;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.photo{position:relative;flex:1;min-height:150px;background:var(--photo) center/cover no-repeat}
+.photo .chips{position:absolute;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap}
+.pill{background:var(--card);color:var(--olive-ink);font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px}
+.pill.meat{color:var(--terra-ink)}
+.info{padding:16px 20px 18px;display:flex;flex-direction:column;gap:8px}
+.info h2{font-size:23px;line-height:1.15}
+.meta{font-size:13px;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px}
+.tag.terra{background:var(--terra-bg);color:var(--terra-ink)}
+.tag.olive{background:var(--olive-bg);color:var(--olive-ink)}
+.tag.lang{background:#ECE6F2;color:#4B3A66}
+.hint{font-size:12px;color:var(--muted)}
+.back .inner{overflow-y:auto;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px}
+.back h3{font-size:17px}
+.back ul,.back ol{margin:0;padding-left:20px;line-height:1.55}
+.stamp{position:absolute;top:28px;padding:6px 14px;border:3px solid;border-radius:10px;font-family:Fraunces,serif;font-weight:600;font-size:26px;opacity:0;pointer-events:none;background:rgba(255,252,247,.85)}
+.stamp.yes{left:22px;color:var(--olive);transform:rotate(-12deg)}
+.stamp.no{right:22px;color:var(--terra);transform:rotate(12deg)}
+.actions{display:flex;justify-content:center;align-items:center;gap:24px;padding:18px 0 16px}
+.round{border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line2);background:var(--card);color:var(--muted)}
+.round.lg{width:62px;height:62px}
+.round.sm{width:50px;height:50px;color:var(--terra)}
+.round.yes{background:var(--olive);border-color:var(--olive);color:#FFFCF7}
+.round:active{transform:scale(.94)}
+.round:disabled{opacity:.4}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:30px}
+.empty h2{font-size:24px}
+.empty p{color:var(--muted);margin:0;line-height:1.5;max-width:300px}
+.btn{font-weight:600;border-radius:999px;padding:12px 22px;border:1.5px solid var(--line2);background:var(--card);min-height:46px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--ink)}
+.btn.primary{background:var(--olive);border-color:var(--olive);color:#FFFCF7}
+.btn.small{padding:8px 14px;min-height:38px;font-size:13px}
+.btn:disabled{opacity:.5}
+.section{margin-top:26px}
+.section h2{font-size:20px;margin-bottom:12px}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px;box-shadow:0 4px 14px rgba(80,55,35,.07);text-decoration:none;color:inherit}
+.item .thumb{width:64px;height:64px;border-radius:12px;background:var(--photo) center/cover no-repeat;flex:none}
+.item .t{font-family:Fraunces,serif;font-weight:600;font-size:16px;line-height:1.2}
+.item .s{font-size:12px;color:var(--muted);margin-top:3px}
+.ok{color:var(--olive-ink)} .err{color:var(--terra-ink)}
+.note{background:var(--terra-bg);color:var(--terra-ink);border-radius:14px;padding:12px 14px;font-size:14px}
+.votes{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:3px}
+.panel{background:var(--card);border-radius:18px;padding:16px 18px;box-shadow:0 4px 14px rgba(80,55,35,.07);display:flex;flex-direction:column;gap:10px}
+.panel p{margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+.who{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px}
+.who .btn{width:100%}
+input[type=password]{font:inherit;font-size:22px;letter-spacing:.4em;text-align:center;padding:12px;border-radius:14px;border:1.5px solid var(--line2);background:var(--card);width:100%;max-width:220px}
+.overlay{position:fixed;inset:0;background:rgba(246,240,230,.97);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;z-index:20;text-align:center}
+.overlay.on{display:flex}
+.overlay .pic{width:220px;height:220px;border-radius:50%;background:var(--photo) center/cover no-repeat;border:8px solid var(--card);box-shadow:0 10px 30px rgba(80,55,35,.18)}
+.overlay h2{font-size:32px}
+.overlay p{margin:0;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:#FFFCF7;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:all .25s;pointer-events:none;z-index:30;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="shell">
+<main>
+  <!-- Anmeldung -->
+  <section class="view" id="v-login">
+    <div class="empty">
+      <img src="/static/icon-192.png" width="96" height="96" alt="">
+      <h1 style="font-size:32px">Plate Date</h1>
+      <p>Wer swipt hier?</p>
+      <div class="who" id="who"></div>
+      <div id="pinBox" hidden style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%">
+        <label for="pin" class="meta" id="pinLabel">PIN</label>
+        <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" maxlength="8">
+        <button class="btn primary" id="pinGo">Anmelden</button>
+        <div class="err" id="pinErr" style="font-size:13px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Swipen -->
+  <section class="view" id="v-swipe">
+    <div class="top">
+      <div class="row">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <span class="eyebrow" id="weekLabel"></span>
+          <h1>Was kochen wir?</h1>
+        </div>
+        <div class="prog"><b id="progMine"></b><span id="progPartner"></span></div>
+      </div>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="actions" id="actions">
+      <button class="round lg" aria-label="Nein" data-vote="no"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="round sm" aria-label="Direkt ins Kochbuch" data-vote="heart"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.5 12 21 12 21z"/></svg></button>
+      <button class="round lg yes" aria-label="Ja" data-vote="yes"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button>
+    </div>
+  </section>
+
+  <!-- Matches -->
+  <section class="view" id="v-matches"><div class="scroll" id="matchesBody"></div></section>
+
+  <!-- Einstellungen -->
+  <section class="view" id="v-settings"><div class="scroll" id="settingsBody"></div></section>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-tab="swipe" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/></svg>Swipen</button>
+  <button data-tab="matches"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-6-3.8-8-7.6A4.6 4.6 0 0 1 12 8a4.6 4.6 0 0 1 8 4.4C18 16.2 12 20 12 20z"/></svg><span id="tabMatches">Matches</span></button>
+  <button data-tab="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
+</nav>
+</div>
+
+<div class="overlay" id="matchOverlay">
+  <div class="pic" id="matchPic"></div>
+  <p id="matchKicker">Ihr beide wollt</p>
+  <h2 id="matchTitle"></h2>
+  <p id="matchSub">Liegt jetzt im Kochbuch.</p>
+  <button class="btn primary" id="matchClose">Weiter swipen</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SOURCES = {lecker:'lecker.de',foodwithlove:'foodwithlove.de',emmi:'emmikochteinfach.de',madamecuisine:'madamecuisine.de',eut:'essen-und-trinken.de',malteskitchen:'malteskitchen.de',eatsmarter:'eatsmarter.de',jamieoliver:'jamieoliver.com'};
+const VOTE_ICON = {yes:'✓', no:'✕', heart:'♥'};
+let me = null, partner = null, deck = null, queue = [], busy = false;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {credentials:'same-origin', ...opts,
+    headers: opts.body ? {'Content-Type':'application/json'} : undefined});
+  if (r.status === 401) { showLogin(); throw new Error('login'); }
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function show(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === view));
+  if (view === 'matches') loadMatches();
+  if (view === 'settings') loadSettings();
+}
+
+// ---------- Anmeldung ----------
+async function showLogin() {
+  $('#tabs').hidden = true;
+  show('login');
+  const users = await (await fetch('/api/users')).json();
+  $('#who').innerHTML = users.map(u => `<button class="btn" data-name="${esc(u.name)}" data-pin="${u.pin}">${esc(u.name)}</button>`).join('');
+  $('#pinBox').hidden = true;
+  document.querySelectorAll('#who button').forEach(b => b.onclick = () => {
+    if (b.dataset.pin === 'true') {
+      $('#pinBox').hidden = false; $('#pinBox').dataset.name = b.dataset.name;
+      $('#pinLabel').textContent = `PIN für ${b.dataset.name}`; $('#pin').value = ''; $('#pin').focus();
+    } else doLogin(b.dataset.name, '');
+  });
+}
+async function doLogin(name, pin) {
+  const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, pin})});
+  if (!r.ok) { $('#pinErr').textContent = 'Die PIN stimmt nicht.'; return; }
+  start();
+}
+$('#pinGo').onclick = () => doLogin($('#pinBox').dataset.name, $('#pin').value);
+$('#pin').onkeydown = e => { if (e.key === 'Enter') $('#pinGo').click(); };
+
+// ---------- Swipen ----------
+async function loadDeck() {
+  deck = await api('/api/deck');
+  queue = deck.items.filter(i => !i.my_vote);
+  renderHeader(); renderStage();
+}
+function renderHeader() {
+  const total = deck.items.length, mine = deck.items.filter(i => i.my_vote).length;
+  $('#weekLabel').textContent = deck.week ? `${deck.week.title} · ${deck.week.range}` : '';
+  $('#progMine').textContent = total ? `${mine} / ${total}` : '';
+  $('#progPartner').textContent = deck.partner && total ? `${deck.partner}: ${deck.partner_done} bewertet` : '';
+  $('#bar').style.width = total ? (mine / total * 100) + '%' : '0';
+}
+function cardHTML(r) {
+  const meat = r.diet !== 'vegetarisch';
+  const time = r.total_time ? `${r.total_time} Min` : '';
+  const meta = [time, r.yields, SOURCES[r.source] || r.source].filter(Boolean).join(' · ');
+  return `
+  <div class="flip">
+    <div class="face front">
+      <div class="photo" style="background-image:url('${esc(r.image || '')}')">
+        <div class="chips"><span class="pill ${meat ? 'meat' : ''}">${meat ? (r.diet === 'fisch' ? 'mit Fisch' : 'mit Fleisch') : 'Vegetarisch'}</span></div>
+        <div class="stamp yes">Ja</div><div class="stamp no">Nein</div>
+      </div>
+      <div class="info">
+        <h2>${esc(r.title)}</h2>
+        <span class="meta">${esc(meta)}</span>
+        ${r.lang === 'en' ? '<div class="tags"><span class="tag lang">Englisch · Übersetzung folgt</span></div>' : ''}
+        <span class="hint">Tippen für Zutaten und Schritte</span>
+      </div>
+    </div>
+    <div class="face back">
+      <div class="inner">
+        <h2 style="font-size:21px">${esc(r.title)}</h2>
+        <span class="meta">${esc(meta)}</span>
+        <h3>Zutaten</h3>
+        <ul>${r.ingredients.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+        <h3>Zubereitung</h3>
+        <ol>${r.instructions.map(i => `<li>${esc(i)}</li>`).join('')}</ol>
+        <a href="${esc(r.url)}" target="_blank" rel="noopener" class="btn small" style="align-self:flex-start">Original öffnen</a>
+        <span class="hint">Tippen zum Zurückdrehen</span>
+      </div>
+    </div>
+  </div>`;
+}
+function renderStage() {
+  const st = $('#stage');
+  document.querySelectorAll('#actions button').forEach(b => b.disabled = !queue.length);
+  if (!deck.week) {
+    st.innerHTML = `<div class="empty"><h2>Noch keine Runde</h2><p>Jeden Samstag gibt es neue Rezepte. Du kannst die erste Runde auch jetzt starten.</p><button class="btn primary" id="newDeck">Runde jetzt starten</button></div>`;
+    $('#newDeck').onclick = newDeck; return;
+  }
+  if (!queue.length) {
+    const yes = deck.items.filter(i => i.my_vote && i.my_vote !== 'no').length;
+    st.innerHTML = `<div class="empty"><h2>Alles bewertet</h2><p>Du hast ${yes} von ${deck.items.length} Rezepten gemocht.${deck.partner ? ` ${esc(deck.partner)} hat ${deck.partner_done} bewertet.` : ''}</p><button class="btn primary" id="toMatches">Zu den Matches</button></div>`;
+    $('#toMatches').onclick = () => show('matches'); return;
+  }
+  st.innerHTML = '';
+  const [cur, next] = queue;
+  if (next) { const b = document.createElement('div'); b.className = 'card behind'; b.innerHTML = cardHTML(next); st.appendChild(b); }
+  const c = document.createElement('div'); c.className = 'card'; c.innerHTML = cardHTML(cur); st.appendChild(c);
+  attachDrag(c, cur);
+}
+function attachDrag(el, r) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, dragging = false, moved = false;
+  const yes = el.querySelector('.stamp.yes'), no = el.querySelector('.stamp.no');
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('a')) return;
+    if (el.classList.contains('flipped') && e.target.closest('.inner')) { moved = false; dragging = false; sx = e.clientX; sy = e.clientY; return; }
+    dragging = true; moved = false; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); el.style.transition = 'none';
+  });
+  el.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    el.style.transform = `translate(${dx}px, ${dy * .3}px) rotate(${dx / 18}deg)`;
+    yes.style.opacity = Math.max(0, Math.min(1, dx / 90)); no.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+  });
+  el.addEventListener('pointerup', e => {
+    const wasDrag = dragging; dragging = false;
+    if (!moved) {
+      if (Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6 && !e.target.closest('a')) el.classList.toggle('flipped');
+      el.style.transform = ''; return;
+    }
+    if (!wasDrag) return;
+    if (Math.abs(dx) > 90) fling(el, r, dx > 0 ? 'yes' : 'no');
+    else { el.style.transition = 'transform .25s'; el.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0; }
+    dx = dy = 0;
+  });
+}
+function fling(el, r, choice) {
+  if (busy) return;
+  el.style.transition = 'transform .35s ease-in, opacity .35s';
+  const dir = choice === 'no' ? -1 : 1;
+  el.style.transform = choice === 'heart' ? 'translateY(-120%) scale(.9)' : `translate(${dir * 140}%, 40px) rotate(${dir * 22}deg)`;
+  el.style.opacity = '0';
+  sendVote(r, choice);
+}
+async function sendVote(r, choice) {
+  busy = true;
+  try {
+    const res = await api('/api/vote', {method:'POST', body: JSON.stringify({recipe_id: r.id, vote: choice})});
+    const it = deck.items.find(i => i.id === r.id); it.my_vote = choice; it.partner_vote = res.partner_vote;
+    queue = queue.filter(i => i.id !== r.id);
+    setTimeout(() => { renderHeader(); renderStage(); busy = false; }, 280);
+    if (res.match) showMatch(r, 'match');
+    else if (choice === 'heart' && res.added) toast('♥ Direkt ins Kochbuch');
+  } catch (e) { busy = false; toast('Hat nicht geklappt, bitte nochmal'); renderStage(); }
+}
+function showMatch(r) {
+  $('#matchPic').style.backgroundImage = `url('${(r.image || '').replace(/'/g, '%27')}')`;
+  $('#matchKicker').textContent = deck.partner ? `Du und ${deck.partner} wollt` : 'Ihr beide wollt';
+  $('#matchTitle').textContent = r.title;
+  $('#matchOverlay').classList.add('on');
+}
+$('#matchClose').onclick = () => $('#matchOverlay').classList.remove('on');
+document.querySelectorAll('#actions button').forEach(b => b.onclick = () => {
+  const el = document.querySelector('#stage .card:not(.behind)'); if (!el || !queue.length) return;
+  fling(el, queue[0], b.dataset.vote);
+});
+async function newDeck(replace = false) {
+  try {
+    const res = await api('/api/deck/new', {method:'POST', body: JSON.stringify({replace})});
+    if (!res.count && res.created) { toast('Der Rezept-Pool ist noch leer'); }
+    await loadDeck(); show('swipe');
+  } catch (e) { toast('Konnte keine Runde starten'); }
+}
+
+// ---------- Matches ----------
+function mealieState(m) {
+  if (m.mealie_status === 'ok') return m.mealie_link ? `<span class="ok">In Mealie ✓</span>` : '<span class="ok">In Mealie ✓</span>';
+  if (m.mealie_status === 'läuft' || m.mealie_status === 'offen') return 'wird an Mealie übertragen …';
+  if (m.mealie_status === 'nicht verbunden') return 'Mealie noch nicht verbunden';
+  return `<span class="err">Mealie-Fehler</span>`;
+}
+function voteLine(v) {
+  const names = Object.keys(v); if (!names.length) return '';
+  return `<div class="votes">${names.map(n => `<span>${esc(n)} ${VOTE_ICON[v[n]] || ''}</span>`).join('')}</div>`;
+}
+function itemHTML(m, sub) {
+  const href = m.mealie_link || m.url;
+  return `<a class="item" href="${esc(href)}" target="_blank" rel="noopener">
+    <div class="thumb" style="background-image:url('${esc(m.image || '')}')"></div>
+    <div style="min-width:0"><div class="t">${esc(m.title)}</div><div class="s">${sub}</div>${m.votes ? voteLine(m.votes) : ''}</div></a>`;
+}
+async function loadMatches() {
+  const d = await api('/api/matches');
+  const deckAll = deck ? deck.items : [];
+  const reasonTxt = m => m.reason === 'heart' ? `♥ von ${esc(m.by_user)}` : 'Match';
+  let html = `<span class="eyebrow">${d.week ? esc(d.week.title + ' · ' + d.week.range) : ''}</span><h1 style="font-size:28px;margin-top:2px">Matches</h1>`;
+  if (d.partner_waiting_count) html += `<div class="note" style="margin-top:16px">${esc(partner)} hat ${d.partner_waiting_count} Rezept${d.partner_waiting_count > 1 ? 'e' : ''} bewertet, die du noch nicht kennst.</div>`;
+  html += `<div class="section"><h2>Diese Woche im Kochbuch</h2><div class="list">${
+    d.matches.length ? d.matches.map(m => itemHTML(m, `${reasonTxt(m)} · ${mealieState(m)}`)).join('') : '<p class="meta">Noch keine Matches. Weiter swipen!</p>'}</div></div>`;
+  if (d.waiting_partner.length) html += `<div class="section"><h2>Wartet auf ${esc(partner)}</h2><div class="list">${
+    d.waiting_partner.map(m => itemHTML(m, `Du magst es · ${esc(partner)} hat noch nicht abgestimmt`)).join('')}</div></div>`;
+  const voted = deckAll.filter(i => i.my_vote);
+  if (voted.length) html += `<div class="section"><h2>Eure Stimmen</h2><div class="list">${voted.map(i => {
+      const v = {}; v[me] = i.my_vote; if (i.partner_vote) v[partner] = i.partner_vote;
+      return itemHTML({...i, votes: v}, i.partner_vote ? '' : `${esc(partner)}: noch offen`);
+    }).join('')}</div></div>`;
+  if (d.earlier.length) html += `<div class="section"><h2>Frühere Wochen</h2><div class="list">${
+    d.earlier.map(m => itemHTML({...m, votes: null}, `${reasonTxt(m)} · ${mealieState(m)}`)).join('')}</div></div>`;
+  $('#matchesBody').innerHTML = html;
+  $('#tabMatches').textContent = d.matches.length ? `Matches · ${d.matches.length}` : 'Matches';
+}
+
+// ---------- Einstellungen ----------
+const DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+async function loadSettings() {
+  const s = await api('/api/settings');
+  $('#settingsBody').innerHTML = `
+    <h1 style="font-size:28px">Einstellungen</h1>
+    <div class="section"><div class="panel">
+      <h2 style="font-size:18px">Wochenrunde</h2>
+      <p>Jeden ${DAYS[s.deck_weekday]} ab ${s.deck_hour} Uhr gibt es ${s.veg_count} vegetarische Rezepte und ${s.meat_count} mit Fleisch.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small" id="sNew">Runde jetzt starten</button>
+        <button class="btn small" id="sShuffle">Diese Runde neu mischen</button>
+      </div>
+    </div></div>
+    <div class="section"><div class="panel">
+      <h2 style="font-size:18px">Mealie</h2>
+      <p id="mealieMsg">${s.mealie.configured ? `Verbunden mit ${esc(s.mealie.url)} · Tag „${esc(s.mealie.tag)}“` : 'Noch nicht verbunden. Trag MEALIE_URL und MEALIE_API_TOKEN in Portainer ein.'}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small" id="sCheck">Verbindung testen</button>
+        <button class="btn small" id="sRetry">Offene erneut übertragen</button>
+      </div>
+    </div></div>
+    <div class="section"><div class="panel">
+      <h2 style="font-size:18px">Rezept-Pool</h2>
+      <p>${s.pool} Rezepte im Pool · ${s.cookbook} im Kochbuch</p>
+      <a class="btn small" href="/pool" style="align-self:flex-start">Pool verwalten</a>
+    </div></div>
+    <div class="section"><div class="panel">
+      <p>Angemeldet als <b>${esc(me)}</b></p>
+      <button class="btn small" id="sOut" style="align-self:flex-start">Abmelden</button>
+    </div></div>`;
+  $('#sNew').onclick = () => newDeck(false).then(() => toast('Runde ist da'));
+  $('#sShuffle').onclick = () => { if (confirm('Diese Runde neu mischen? Alle Stimmen dieser Woche gehen verloren, das Kochbuch bleibt.')) newDeck(true).then(() => toast('Neu gemischt')); };
+  $('#sCheck').onclick = async () => { const r = await api('/api/mealie/check'); $('#mealieMsg').textContent = r.message; };
+  $('#sRetry').onclick = async () => { const r = await api('/api/mealie/retry', {method:'POST'}); toast(`${r.started} Rezept(e) werden übertragen`); };
+  $('#sOut').onclick = async () => { await api('/api/logout', {method:'POST'}); showLogin(); };
+}
+
+// ---------- Start ----------
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+async function start() {
+  try {
+    const m = await api('/api/me'); me = m.user; partner = m.partner;
+  } catch (e) { return; }
+  $('#tabs').hidden = false;
+  show('swipe');
+  await loadDeck();
+  loadMatches();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { loadDeck(); } });
+start();
+</script>
+</body>
+</html>

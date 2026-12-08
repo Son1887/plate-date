@@ -54,6 +54,40 @@ def init(c: sqlite3.Connection) -> None:
             reason TEXT,
             ts REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            user TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS weeks (
+            id TEXT PRIMARY KEY,
+            monday TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS deck_items (
+            week_id TEXT NOT NULL,
+            recipe_id INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (week_id, recipe_id)
+        );
+        CREATE TABLE IF NOT EXISTS votes (
+            week_id TEXT NOT NULL,
+            recipe_id INTEGER NOT NULL,
+            user TEXT NOT NULL,
+            vote TEXT NOT NULL,
+            ts REAL NOT NULL,
+            PRIMARY KEY (week_id, recipe_id, user)
+        );
+        CREATE TABLE IF NOT EXISTS cookbook (
+            recipe_id INTEGER PRIMARY KEY,
+            week_id TEXT,
+            reason TEXT NOT NULL,
+            by_user TEXT,
+            added_at REAL NOT NULL,
+            mealie_status TEXT NOT NULL DEFAULT 'offen',
+            mealie_slug TEXT,
+            mealie_error TEXT
+        );
         """
     )
     c.commit()

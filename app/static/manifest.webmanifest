@@ -1,0 +1,13 @@
+{
+  "name": "Plate Date",
+  "short_name": "Plate Date",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F0E6",
+  "theme_color": "#F6F0E6",
+  "lang": "de",
+  "icons": [
+    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

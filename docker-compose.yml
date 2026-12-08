@@ -15,6 +15,20 @@ services:
       - MAX_TIME_MIN=${MAX_TIME_MIN:-60}
       # Pause zwischen zwei Abrufen in Sekunden (schont die Seiten)
       - REQUEST_DELAY_SEC=${REQUEST_DELAY_SEC:-4}
+      # Wer swipt (PIN leer = Anmeldung ohne PIN)
+      - USER1_NAME=${USER1_NAME:-Sebastian}
+      - USER1_PIN=${USER1_PIN:-}
+      - USER2_NAME=${USER2_NAME:-Helen}
+      - USER2_PIN=${USER2_PIN:-}
+      # Wochenrunde: Anzahl Rezepte und Zeitpunkt (Wochentag 0=Mo … 5=Sa)
+      - VEG_COUNT=${VEG_COUNT:-15}
+      - MEAT_COUNT=${MEAT_COUNT:-2}
+      - DECK_WEEKDAY=${DECK_WEEKDAY:-5}
+      - DECK_HOUR=${DECK_HOUR:-6}
+      # Mealie-Anbindung (leer = aus)
+      - MEALIE_URL=${MEALIE_URL:-}
+      - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
+      - MEALIE_TAG=${MEALIE_TAG:-Plate Date}
     volumes:
       - plate_date_data:/data
 
