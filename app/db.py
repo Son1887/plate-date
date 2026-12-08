@@ -90,6 +90,10 @@ def init(c: sqlite3.Connection) -> None:
         );
         """
     )
+    cols = {r[1] for r in c.execute("PRAGMA table_info(recipes)").fetchall()}
+    for col in ("category", "keywords"):
+        if col not in cols:
+            c.execute(f"ALTER TABLE recipes ADD COLUMN {col} TEXT")
     c.commit()
 
 
@@ -119,14 +123,15 @@ def add_recipe(r: dict) -> None:
         conn().execute(
             """INSERT OR IGNORE INTO recipes
             (url, source, lang, title, title_key, image, total_time, yields,
-             ingredients, instructions, diet, diet_hits, created_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             ingredients, instructions, diet, diet_hits, created_at, category, keywords)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 r["url"], r["source"], r["lang"], r["title"], r["title_key"], r.get("image"),
                 r.get("total_time"), r.get("yields"),
                 json.dumps(r["ingredients"], ensure_ascii=False),
                 json.dumps(r["instructions"], ensure_ascii=False),
                 r["diet"], json.dumps(r.get("diet_hits", []), ensure_ascii=False), time.time(),
+                r.get("category"), r.get("keywords"),
             ),
         )
         conn().commit()
@@ -222,10 +227,11 @@ def delete_recipe(rid: int) -> None:
         conn().commit()
 
 
-def remove_collections(rx) -> int:
+def remove_where(reject) -> int:
+    """Entfernt Rezepte, für die reject(row) einen Grund liefert."""
     with _lock:
-        rows = conn().execute("SELECT id, title FROM recipes").fetchall()
-    ids = [r["id"] for r in rows if rx.search(r["title"])]
+        rows = conn().execute("SELECT id, title, category, keywords FROM recipes").fetchall()
+    ids = [r["id"] for r in rows if reject(dict(r))]
     for rid in ids:
         delete_recipe(rid)
     return len(ids)

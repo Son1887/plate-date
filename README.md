@@ -32,7 +32,8 @@ Selbst gehostet · Docker · für Synology/Portainer gemacht
 - **Verdeckt abstimmen**: die Stimme des anderen ist erst sichtbar, wenn man selbst abgestimmt hat
 - **Matches-Übersicht**: Treffer der Woche, „Wartet auf …“, eure Stimmen und frühere Wochen
 - **Mealie-Anbindung**: Matches und Herz-Rezepte werden per URL importiert und mit dem Tag „Plate Date“ versehen
-- **Rezept-Pool**: liest Rezepte von ausgewählten Seiten ein, erkennt vegetarisch, Fleisch und Fisch, filtert lange Rezepte und Doppelte
+- **Rezept-Pool**: liest Rezepte von ausgewählten Seiten ein, erkennt vegetarisch, Fleisch und Fisch, nimmt nur Hauptgerichte (keine Kekse, Kuchen oder Getränke), filtert lange Rezepte und Doppelte
+- **Schnell unter der Woche**: die meisten Rezepte einer Runde dauern höchstens 35 Minuten, nur wenige länger
 - **Als App aufs Handy**: über „Zum Home-Bildschirm“ mit eigenem Symbol
 
 <p align="center">
@@ -92,6 +93,8 @@ Anpassbar in [`app/sites.py`](app/sites.py).
 | `USER2_NAME` / `USER2_PIN` | Helen / leer | zweite Person |
 | `VEG_COUNT` / `MEAT_COUNT` | 15 / 2 | Rezepte pro Runde |
 | `DECK_WEEKDAY` / `DECK_HOUR` | 5 / 6 | neue Runde samstags ab 6 Uhr (0 = Montag) |
+| `QUICK_MAX_MIN` | 35 | „schnell“ heißt bis zu so vielen Minuten |
+| `LONG_PER_WEEK` | 4 | so viele Rezepte pro Runde dürfen länger dauern |
 | `MEALIE_URL` | leer | z. B. `http://192.168.178.136:9925` |
 | `MEALIE_API_TOKEN` | leer | API-Token aus Mealie |
 | `MEALIE_TAG` | Plate Date | Tag für importierte Rezepte |

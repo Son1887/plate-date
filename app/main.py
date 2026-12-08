@@ -130,6 +130,7 @@ def get_settings(user: str = Depends(current_user)):
         "pool": n_pool, "cookbook": n_cb,
         "veg_count": deck.VEG_COUNT, "meat_count": deck.MEAT_COUNT,
         "deck_weekday": deck.DECK_WEEKDAY, "deck_hour": deck.DECK_HOUR,
+        "quick_max": deck.QUICK_MAX_MIN, "long_per_week": deck.LONG_PER_WEEK,
         "mealie": {"configured": mealie.configured(), "url": mealie.base_url(), "tag": mealie.tag_name()},
     }
 

@@ -25,6 +25,9 @@ services:
       - MEAT_COUNT=${MEAT_COUNT:-2}
       - DECK_WEEKDAY=${DECK_WEEKDAY:-5}
       - DECK_HOUR=${DECK_HOUR:-6}
+      # Schnelle Rezepte bis QUICK_MAX_MIN Minuten, höchstens LONG_PER_WEEK längere pro Runde
+      - QUICK_MAX_MIN=${QUICK_MAX_MIN:-35}
+      - LONG_PER_WEEK=${LONG_PER_WEEK:-4}
       # Mealie-Anbindung (leer = aus)
       - MEALIE_URL=${MEALIE_URL:-}
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}

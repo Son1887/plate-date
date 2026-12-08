@@ -17,6 +17,10 @@ MEAT_COUNT = int(os.environ.get("MEAT_COUNT", "2"))
 DECK_WEEKDAY = int(os.environ.get("DECK_WEEKDAY", "5"))  # 0=Mo … 5=Sa
 DECK_HOUR = int(os.environ.get("DECK_HOUR", "6"))
 REPEAT_AFTER_WEEKS = int(os.environ.get("REPEAT_AFTER_WEEKS", "8"))
+# Abends soll es schnell gehen: die meisten Rezepte bis QUICK_MAX_MIN,
+# höchstens LONG_PER_WEEK Rezepte dürfen länger dauern (z. B. fürs Wochenende)
+QUICK_MAX_MIN = int(os.environ.get("QUICK_MAX_MIN", "35"))
+LONG_PER_WEEK = int(os.environ.get("LONG_PER_WEEK", "4"))
 
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
           "September", "Oktober", "November", "Dezember"]
@@ -108,11 +112,20 @@ def _recent_recipe_ids(weeks: int) -> set[int]:
     return {r[0] for r in rows} | {r[0] for r in cb}
 
 
-def _pick(diet_sql: str, count: int, exclude: set[int]) -> list[int]:
+def _is_quick(row) -> bool:
+    return bool(row["total_time"]) and row["total_time"] <= QUICK_MAX_MIN
+
+
+def _pick(diet_sql: str, count: int, exclude: set[int], quick: bool | None = None) -> list[int]:
+    """quick=True: nur schnelle, quick=False: nur längere/unbekannte, None: alle."""
+    if count <= 0:
+        return []
     with db._lock:
         rows = db.conn().execute(
-            f"SELECT id, source FROM recipes WHERE {diet_sql}"
+            f"SELECT id, source, total_time FROM recipes WHERE {diet_sql}"
         ).fetchall()
+    if quick is not None:
+        rows = [r for r in rows if _is_quick(r) == quick]
     fresh = [r for r in rows if r["id"] not in exclude]
     pool = fresh if len(fresh) >= count else list(rows)
     # Quellen abwechseln, damit nicht 10 Rezepte von derselben Seite kommen
@@ -139,8 +152,18 @@ def create_deck(monday: dt.date | None = None, replace: bool = False) -> dict:
     if exists and not replace:
         return {"week_id": wid, "created": False}
     exclude = _recent_recipe_ids(REPEAT_AFTER_WEEKS)
-    veg = _pick("diet='vegetarisch'", VEG_COUNT, exclude)
-    meat = _pick("diet IN ('fleisch','fisch')", MEAT_COUNT, exclude)
+    total = VEG_COUNT + MEAT_COUNT
+    quick_target = max(0, total - LONG_PER_WEEK)
+    # erst schnelle Rezepte (anteilig auf vegetarisch und Fleisch verteilt) …
+    meat_quick = round(MEAT_COUNT * quick_target / total) if total else 0
+    veg_quick = quick_target - meat_quick
+    meat = _pick("diet IN ('fleisch','fisch')", min(meat_quick, MEAT_COUNT), exclude, quick=True)
+    veg = _pick("diet='vegetarisch'", min(veg_quick, VEG_COUNT), exclude, quick=True)
+    # … dann mit längeren auffüllen, und falls die nicht reichen, mit weiteren schnellen
+    for diet_sql, lst, target in (("diet IN ('fleisch','fisch')", meat, MEAT_COUNT),
+                                  ("diet='vegetarisch'", veg, VEG_COUNT)):
+        lst += _pick(diet_sql, target - len(lst), exclude | set(lst), quick=False)
+        lst += _pick(diet_sql, target - len(lst), exclude | set(lst))
     ids = veg + meat
     random.shuffle(ids)
     with db._lock:

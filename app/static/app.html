@@ -387,7 +387,7 @@ async function loadSettings() {
     <h1 style="font-size:28px">Einstellungen</h1>
     <div class="section"><div class="panel">
       <h2 style="font-size:18px">Wochenrunde</h2>
-      <p>Jeden ${DAYS[s.deck_weekday]} ab ${s.deck_hour} Uhr gibt es ${s.veg_count} vegetarische Rezepte und ${s.meat_count} mit Fleisch.</p>
+      <p>Jeden ${DAYS[s.deck_weekday]} ab ${s.deck_hour} Uhr gibt es ${s.veg_count} vegetarische Rezepte und ${s.meat_count} mit Fleisch. Höchstens ${s.long_per_week} davon dauern länger als ${s.quick_max} Minuten.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn small" id="sNew">Runde jetzt starten</button>
         <button class="btn small" id="sShuffle">Diese Runde neu mischen</button>

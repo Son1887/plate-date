@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 from recipe_scrapers import scrape_html
 
 from . import db
+from .course import check as course_check
 from .diet import classify
 from .sites import SITES, SITES_BY_KEY
 
@@ -282,6 +283,15 @@ def extract(html: str, url: str, site: dict) -> tuple[dict | None, str]:
         return None, "kein Titel"
     if COLLECTION_TITLE.search(title):
         return None, "Sammelseite, kein Einzelrezept"
+    category = safe(s.category, "") or ""
+    keywords = safe(s.keywords, "") or ""
+    if isinstance(category, list):
+        category = ", ".join(map(str, category))
+    if isinstance(keywords, list):
+        keywords = ", ".join(map(str, keywords))
+    not_main = course_check(title, str(category), str(keywords))
+    if not_main:
+        return None, not_main
     if len(ingredients) < 3:
         return None, "zu wenige Zutaten"
     if not steps:
@@ -307,6 +317,8 @@ def extract(html: str, url: str, site: dict) -> tuple[dict | None, str]:
         "instructions": steps,
         "diet": diet,
         "diet_hits": hits,
+        "category": str(category)[:200],
+        "keywords": str(keywords)[:500],
     }, "ok"
 
 
@@ -388,7 +400,7 @@ def test_url(url: str) -> dict:
     if not recipe:
         return {**out, "ok": False, "reason": reason}
     return {**out, "ok": True, "reason": "würde übernommen", "recipe": {
-        k: recipe[k] for k in ("title", "total_time", "yields", "diet", "diet_hits", "ingredients", "image")}}
+        k: recipe[k] for k in ("title", "total_time", "yields", "diet", "diet_hits", "ingredients", "image", "category")}}
 
 
 def run(site_keys: list[str] | None = None):
@@ -403,9 +415,10 @@ def run(site_keys: list[str] | None = None):
         STATUS.finished_at = None
 
     def work():
-        removed = db.remove_collections(COLLECTION_TITLE)
+        removed = db.remove_where(lambda r: COLLECTION_TITLE.search(r["title"])
+                                  or course_check(r["title"], r.get("category") or "", r.get("keywords") or ""))
         if removed:
-            STATUS.note(f"{removed} Sammelseite(n) aus dem Pool entfernt")
+            STATUS.note(f"{removed} Rezept(e) aus dem Pool entfernt (kein Hauptgericht oder Sammelseite)")
         f = Fetcher()
         try:
             sites = [SITES_BY_KEY[k] for k in site_keys] if site_keys else SITES
