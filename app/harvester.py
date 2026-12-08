@@ -33,7 +33,7 @@ PER_SITE_LIMIT = int(os.environ.get("PER_SITE_LIMIT", "70"))
 VEG_SHARE = float(os.environ.get("VEG_SHARE", "0.8"))
 MAX_TIME = int(os.environ.get("MAX_TIME_MIN", "60"))
 DELAY = float(os.environ.get("REQUEST_DELAY_SEC", "4"))
-MAX_CATEGORY_PAGES = int(os.environ.get("MAX_CATEGORY_PAGES", "6"))
+MAX_CATEGORY_PAGES = int(os.environ.get("MAX_CATEGORY_PAGES", "15"))
 MAX_SITEMAPS = int(os.environ.get("MAX_SITEMAPS", "15"))
 
 UA = (
@@ -149,10 +149,18 @@ def same_site(url: str, base: str) -> bool:
     return a == b
 
 
-def looks_like_recipe(url: str, base: str) -> bool:
+# Sammelseiten wie „One-Pot-Rezepte – Gerichte aus einem Topf“ sind keine Rezepte
+COLLECTION_TITLE = re.compile(r"\b(rezepte|ideen|gerichte aus|recipes|ideas)\b", re.I)
+
+
+def looks_like_recipe(url: str, site: dict) -> bool:
+    base = site["base"]
     if not same_site(url, base):
         return False
     path = urlparse(url).path.lower()
+    pattern = site.get("recipe_pattern")
+    if pattern and not re.match(pattern, path):
+        return False
     if len(path.strip("/")) < 4:
         return False
     if any(p in path for p in SKIP_PARTS) or path.endswith(SKIP_EXT):
@@ -173,16 +181,18 @@ def links_on_page(html: str, page_url: str) -> list[str]:
 
 
 def next_pages(links: list[str], start_url: str) -> list[str]:
-    start_path = re.sub(r"\.html?$", "", urlparse(start_url).path.rstrip("/"))
-    found = []
+    """Folgeseiten einer Übersicht, z. B. ?page=2 oder /page/2/, aufsteigend sortiert."""
+    found = {}
     for l in links:
+        if not same_site(l, start_url):
+            continue
         p = urlparse(l)
-        if p.path.startswith(start_path) and (
-            re.search(r"/(page|seite)/\d+", p.path) or re.search(r"(page|seite|p)=\d+", p.query)
-            or re.search(r"/\d+/?$", p.path)
-        ):
-            found.append(l)
-    return list(dict.fromkeys(found))
+        m = re.search(r"/(?:page|seite)/(\d+)", p.path) or re.search(r"(?:^|&)(?:page|seite)=(\d+)", p.query)
+        if m:
+            n = int(m.group(1))
+            if 0 < n <= 60:
+                found.setdefault(l, n)
+    return [u for u, _ in sorted(found.items(), key=lambda kv: kv[1])]
 
 
 def collect_from_categories(f: Fetcher, site: dict) -> list[str]:
@@ -198,9 +208,9 @@ def collect_from_categories(f: Fetcher, site: dict) -> list[str]:
             if not r:
                 continue
             links = links_on_page(r.text, str(r.url))
-            urls += [l for l in links if looks_like_recipe(l, site["base"]) and l not in seen_pages]
+            urls += [l for l in links if looks_like_recipe(l, site) and l not in seen_pages]
             queue += [p for p in next_pages(links, start) if p not in seen_pages]
-        STATUS.note(f"{site['name']}: {len(seen_pages)} Übersichtsseiten gelesen")
+        STATUS.note(f"{site['name']}: {len(seen_pages)} Übersichtsseiten gelesen, {len(urls)} Rezept-Adressen")
     # Übersichtsseiten selbst sind keine Rezepte
     starts = {s.rstrip("/") for s in site["start_urls"]}
     return [u for u in dict.fromkeys(urls) if u.rstrip("/") not in starts]
@@ -238,7 +248,7 @@ def collect_from_sitemaps(f: Fetcher, site: dict) -> list[str]:
         # Kinder-Sitemaps ohne erkennbaren Rezeptbezug nur, wenn keine mit Bezug existieren
         recipe_children = [c for c in children if re.search(r"rezept|recipe|post", c, re.I)]
         queue += recipe_children or children
-        pages += [l for l in locs if looks_like_recipe(l, site["base"])]
+        pages += [l for l in locs if looks_like_recipe(l, site)]
     STATUS.note(f"{site['name']}: {len(seen)} Sitemaps gelesen, {len(pages)} Adressen gefunden")
     random.shuffle(pages)
     return pages
@@ -267,8 +277,11 @@ def extract(html: str, url: str, site: dict) -> tuple[dict | None, str]:
     title = safe(s.title, "")
     ingredients = [i.strip() for i in safe(s.ingredients, []) if i and i.strip()]
     steps = [i.strip() for i in safe(s.instructions_list, []) if i and i.strip()]
+    title = re.sub(r"\s+Rezept$", "", title.strip())
     if not title:
         return None, "kein Titel"
+    if COLLECTION_TITLE.search(title):
+        return None, "Sammelseite, kein Einzelrezept"
     if len(ingredients) < 3:
         return None, "zu wenige Zutaten"
     if not steps:
@@ -360,6 +373,24 @@ def harvest_site(f: Fetcher, site: dict):
     STATUS.note(f"{site['name']}: fertig – {have_veg} vegetarisch, {have_meat} mit Fleisch/Fisch")
 
 
+def test_url(url: str) -> dict:
+    """Prüft eine einzelne Adresse und sagt, ob und warum sie (nicht) übernommen würde."""
+    site = next((s for s in SITES if same_site(url, s["base"])), None)
+    if not site:
+        return {"ok": False, "reason": "Adresse gehört zu keiner der Quellen"}
+    f = Fetcher()
+    out = {"site": site["name"], "pattern_ok": looks_like_recipe(url, site),
+           "robots_ok": f.allowed(site["base"], url)}
+    r = f.get(url)
+    if not r:
+        return {**out, "ok": False, "reason": "Seite nicht erreichbar (gesperrt oder Fehler)"}
+    recipe, reason = extract(r.text, str(r.url), site)
+    if not recipe:
+        return {**out, "ok": False, "reason": reason}
+    return {**out, "ok": True, "reason": "würde übernommen", "recipe": {
+        k: recipe[k] for k in ("title", "total_time", "yields", "diet", "diet_hits", "ingredients", "image")}}
+
+
 def run(site_keys: list[str] | None = None):
     with STATUS.lock:
         if STATUS.running:
@@ -372,6 +403,9 @@ def run(site_keys: list[str] | None = None):
         STATUS.finished_at = None
 
     def work():
+        removed = db.remove_collections(COLLECTION_TITLE)
+        if removed:
+            STATUS.note(f"{removed} Sammelseite(n) aus dem Pool entfernt")
         f = Fetcher()
         try:
             sites = [SITES_BY_KEY[k] for k in site_keys] if site_keys else SITES

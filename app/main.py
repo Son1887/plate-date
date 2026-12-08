@@ -179,6 +179,23 @@ def harvest_stop(user: str = Depends(current_user)):
     return {"stopping": True}
 
 
+@app.get("/api/skip-reasons")
+def skip_reasons(user: str = Depends(current_user)):
+    return db.skip_reasons()
+
+
+@app.post("/api/attempts/reset")
+def reset_attempts(user: str = Depends(current_user)):
+    if harvester.STATUS.as_dict()["running"]:
+        raise HTTPException(409, "Erst stoppen")
+    return {"reset": db.reset_failed()}
+
+
+@app.get("/api/test-url")
+def test_url(url: str, user: str = Depends(current_user)):
+    return harvester.test_url(url)
+
+
 @app.get("/api/recipes")
 def recipes(source: str = "", diet: str = "", q: str = "", limit: int = 60, offset: int = 0,
             user: str = Depends(current_user)):

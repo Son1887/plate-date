@@ -155,11 +155,15 @@ def stats() -> list[dict]:
             "SELECT source, COUNT(*) n, SUM(status='ok') ok FROM attempts GROUP BY source"
         ).fetchall()
     tried_map = {r["source"]: dict(r) for r in tried}
-    out = []
+    out, seen = [], set()
     for r in rows:
         d = dict(r)
         d["tried"] = tried_map.get(r["source"], {}).get("n", 0)
         out.append(d)
+        seen.add(r["source"])
+    for src, t in tried_map.items():
+        if src not in seen:
+            out.append({"source": src, "veg": 0, "fleisch": 0, "fisch": 0, "total": 0, "tried": t["n"]})
     return out
 
 
@@ -216,3 +220,28 @@ def delete_recipe(rid: int) -> None:
                 (row["url"], row["source"], "entfernt", "von Hand entfernt", time.time()),
             )
         conn().commit()
+
+
+def remove_collections(rx) -> int:
+    with _lock:
+        rows = conn().execute("SELECT id, title FROM recipes").fetchall()
+    ids = [r["id"] for r in rows if rx.search(r["title"])]
+    for rid in ids:
+        delete_recipe(rid)
+    return len(ids)
+
+
+def skip_reasons() -> list[dict]:
+    with _lock:
+        rows = conn().execute(
+            """SELECT source, COALESCE(NULLIF(reason, ''), status) reason, COUNT(*) n
+               FROM attempts WHERE status != 'ok' GROUP BY source, 2 ORDER BY source, n DESC"""
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def reset_failed() -> int:
+    with _lock:
+        cur = conn().execute("DELETE FROM attempts WHERE status IN ('skip', 'fehler')")
+        conn().commit()
+    return cur.rowcount

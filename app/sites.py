@@ -1,6 +1,7 @@
 """Rezeptquellen für den Pool.
 
 start_urls: Übersichtsseiten (vor allem vegetarische), die zuerst durchsucht werden.
+recipe_pattern: optional, regulärer Ausdruck für den Pfad echter Rezeptseiten.
 Danach werden die Sitemaps der Seite genutzt, um weitere Rezepte zu finden.
 """
 
@@ -11,6 +12,8 @@ SITES = [
         "base": "https://www.lecker.de",
         "lang": "de",
         "start_urls": ["https://www.lecker.de/vegetarische-rezepte"],
+        # Rezeptseiten enden auf -<Nummer>.html
+        "recipe_pattern": r"^/[a-z0-9-]+-\d+\.html$",
     },
     {
         "key": "foodwithlove",
@@ -25,6 +28,7 @@ SITES = [
         "base": "https://emmikochteinfach.de",
         "lang": "de",
         "start_urls": ["https://emmikochteinfach.de/tag/vegetarische-rezepte/"],
+        "recipe_pattern": r"^/[a-z0-9-]+/?$",
     },
     {
         "key": "madamecuisine",
@@ -53,6 +57,7 @@ SITES = [
         "base": "https://eatsmarter.de",
         "lang": "de",
         "start_urls": ["https://eatsmarter.de/rezepte/ernaehrung/vegetarisch"],
+        "recipe_pattern": r"^/rezepte/[a-z0-9-]+$",
     },
     {
         "key": "jamieoliver",
@@ -60,6 +65,7 @@ SITES = [
         "base": "https://www.jamieoliver.com",
         "lang": "en",
         "start_urls": ["https://www.jamieoliver.com/recipes/vegetarian/"],
+        "recipe_pattern": r"^/recipes/([a-z0-9-]+/)?[a-z0-9-]+/?$",
     },
 ]
 

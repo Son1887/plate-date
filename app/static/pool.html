@@ -89,6 +89,17 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="sources" id="sources"></div>
   </section>
 
+  <section class="panel">
+    <h2 style="font-size:20px;margin-bottom:6px">Fehlersuche</h2>
+    <details id="reasonsBox"><summary>Warum wurden Seiten übersprungen?</summary><div id="reasons" style="margin-top:10px"></div></details>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+      <input type="search" id="testUrl" placeholder="Rezept-Adresse zum Testen einfügen" aria-label="Adresse testen" style="flex:1;max-width:none;min-width:240px">
+      <button class="btn" id="testBtn">Adresse testen</button>
+      <button class="btn danger" id="resetBtn" title="Übersprungene Seiten beim nächsten Lauf erneut prüfen">Übersprungene neu prüfen</button>
+    </div>
+    <div id="testOut" style="margin-top:10px;font-size:14px"></div>
+  </section>
+
   <div class="filters">
     <button class="chip on" data-diet="">Alle</button>
     <button class="chip" data-diet="vegetarisch">Vegetarisch</button>
@@ -130,7 +141,7 @@ async function loadStats() {
     return `<button class="src ${state.source === s.key ? 'active' : ''}" data-src="${s.key}">
       <div class="name">${esc(s.name)}${s.lang === 'en' ? ' · EN' : ''}</div>
       <div class="n">${d.total}</div>
-      <div class="split">${d.veg} vegetarisch · ${d.fleisch + d.fisch} Fleisch/Fisch</div></button>`;
+      <div class="split">${d.veg} vegetarisch · ${d.fleisch + d.fisch} Fleisch/Fisch${d.tried ? ` · ${d.tried} geprüft` : ''}</div></button>`;
   }).join('');
   document.querySelectorAll('.src').forEach(b => b.onclick = () => {
     state.source = state.source === b.dataset.src ? '' : b.dataset.src;
@@ -206,6 +217,31 @@ async function openRecipe(id) {
   };
   dlg.showModal();
 }
+
+async function loadReasons() {
+  const rows = await api('/api/skip-reasons');
+  if (!rows.length) { $('#reasons').innerHTML = '<span class="small">Noch nichts übersprungen.</span>'; return; }
+  const by = {};
+  rows.forEach(r => (by[r.source] = by[r.source] || []).push(r));
+  $('#reasons').innerHTML = Object.entries(by).map(([src, rs]) =>
+    `<div style="margin-bottom:8px"><b>${esc(siteName(src))}</b>: ${rs.map(r => `${esc(r.reason)} (${r.n})`).join(' · ')}</div>`).join('');
+}
+$('#reasonsBox').addEventListener('toggle', e => { if (e.target.open) loadReasons(); });
+$('#testBtn').onclick = async () => {
+  const url = $('#testUrl').value.trim(); if (!url) return;
+  $('#testOut').textContent = 'Prüfe … (dauert ein paar Sekunden)';
+  try {
+    const r = await api('/api/test-url?url=' + encodeURIComponent(url));
+    let h = `<div><b>${r.ok ? '✓' : '✕'} ${esc(r.reason)}</b>${r.site ? ' · ' + esc(r.site) : ''}</div>`;
+    if ('pattern_ok' in r) h += `<div class="small">Adresse passt zum Muster: ${r.pattern_ok ? 'ja' : 'nein'} · robots.txt erlaubt: ${r.robots_ok ? 'ja' : 'nein'}</div>`;
+    if (r.recipe) h += `<div class="small">${esc(r.recipe.title)} · ${r.recipe.total_time || '?'} Min · ${esc(r.recipe.diet)} · ${r.recipe.ingredients.length} Zutaten</div>`;
+    $('#testOut').innerHTML = h;
+  } catch (e) { $('#testOut').textContent = 'Fehler: ' + e.message; }
+};
+$('#resetBtn').onclick = async () => {
+  try { const r = await api('/api/attempts/reset', {method:'POST'}); $('#testOut').textContent = `${r.reset} übersprungene Seiten werden beim nächsten Lauf erneut geprüft.`; loadReasons(); }
+  catch (e) { $('#testOut').textContent = 'Bitte erst den laufenden Durchgang stoppen.'; }
+};
 
 document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
