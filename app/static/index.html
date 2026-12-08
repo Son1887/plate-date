@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate Date · Rezept-Pool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F0E6;--card:#FFFCF7;--ink:#2B2420;--muted:#6B5D52;--line:#E6DCCD;--terra:#B8553A;--terra-ink:#8A3B22;--terra-bg:#F3E1D6;--olive:#5E6E2C;--olive-ink:#4F5B26;--olive-bg:#E4E8D3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px}
+header .sub{font-size:13px;color:var(--muted);margin-bottom:4px}
+header h1{font-size:32px}
+.btn{font:inherit;font-weight:600;border-radius:999px;padding:11px 20px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.primary{background:var(--olive);border-color:var(--olive);color:#FFFCF7}
+.btn.danger{color:var(--terra-ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.panel{background:var(--card);border-radius:18px;padding:18px 20px;box-shadow:0 6px 20px rgba(80,55,35,.08);margin-bottom:20px}
+.status{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.status .msg{font-weight:500}
+.status .small{font-size:13px;color:var(--muted)}
+details{margin-top:10px}
+summary{cursor:pointer;font-size:13px;color:var(--muted)}
+pre{font-size:12px;max-height:220px;overflow:auto;background:var(--bg);padding:10px;border-radius:10px;white-space:pre-wrap}
+.sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.src{background:var(--bg);border-radius:12px;padding:12px 14px;cursor:pointer;border:1.5px solid transparent;text-align:left;font:inherit;color:inherit}
+.src.active{border-color:var(--terra)}
+.src .n{font-family:Fraunces,serif;font-size:24px;font-weight:600}
+.src .name{font-size:13px;font-weight:600}
+.src .split{font-size:12px;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 16px}
+.chip{font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;min-height:38px}
+.chip.on{background:var(--terra-bg);border-color:var(--terra-bg);color:var(--terra-ink)}
+input[type=search]{font:inherit;padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);min-width:220px;flex:1;max-width:340px;min-height:40px}
+.count{font-size:13px;color:var(--muted);margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 6px 18px rgba(80,55,35,.09);cursor:pointer;display:flex;flex-direction:column;border:none;padding:0;text-align:left;font:inherit;color:inherit}
+.card .img{aspect-ratio:4/3;background:#D9C3A5 center/cover no-repeat}
+.card .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-size:17px;line-height:1.2}
+.meta{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:4px 8px;border-radius:7px;margin-right:4px}
+.b-veg{background:var(--olive-bg);color:var(--olive-ink)}
+.b-meat{background:var(--terra-bg);color:var(--terra-ink)}
+.b-en{background:#E8E1F0;color:#4B3A66}
+.more{display:flex;justify-content:center;margin-top:20px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+dialog{border:none;border-radius:22px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(43,36,32,.45)}
+.dlg-img{aspect-ratio:16/9;background:#D9C3A5 center/cover no-repeat}
+.dlg-body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px}
+.dlg-body ul,.dlg-body ol{margin:0;padding-left:20px;line-height:1.55}
+.dlg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.hits{font-size:12px;color:var(--terra-ink)}
+a{color:var(--terra-ink)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="sub">Plate Date · Baustein 1</div>
+      <h1>Rezept-Pool</h1>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn primary" id="startBtn">Pool aufbauen</button>
+      <button class="btn danger" id="stopBtn" hidden>Stoppen</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="status">
+      <div>
+        <div class="msg" id="msg">Lade …</div>
+        <div class="small" id="progress"></div>
+      </div>
+      <div class="small" id="settings"></div>
+    </div>
+    <details><summary>Protokoll</summary><pre id="log"></pre></details>
+  </section>
+
+  <section class="panel">
+    <h2 style="font-size:20px;margin-bottom:12px">Quellen</h2>
+    <div class="sources" id="sources"></div>
+  </section>
+
+  <div class="filters">
+    <button class="chip on" data-diet="">Alle</button>
+    <button class="chip" data-diet="vegetarisch">Vegetarisch</button>
+    <button class="chip" data-diet="fleisch">Fleisch</button>
+    <button class="chip" data-diet="fisch">Fisch</button>
+    <input type="search" id="q" placeholder="Suchen, z. B. Linsen" aria-label="Rezepte durchsuchen">
+    <span class="count" id="count"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="more"><button class="btn" id="moreBtn" hidden>Mehr laden</button></div>
+</div>
+
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sites = [], state = {source:'', diet:'', q:'', offset:0}, running = false;
+const siteName = k => (sites.find(s => s.key === k) || {}).name || k;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function dietBadge(d) {
+  if (d === 'vegetarisch') return '<span class="badge b-veg">vegetarisch</span>';
+  return `<span class="badge b-meat">${esc(d)}</span>`;
+}
+
+async function loadStats() {
+  const st = await api('/api/stats');
+  const map = Object.fromEntries(st.sources.map(s => [s.source, s]));
+  let total = 0;
+  $('#sources').innerHTML = sites.map(s => {
+    const d = map[s.key] || {veg:0, fleisch:0, fisch:0, total:0};
+    total += d.total;
+    return `<button class="src ${state.source === s.key ? 'active' : ''}" data-src="${s.key}">
+      <div class="name">${esc(s.name)}${s.lang === 'en' ? ' · EN' : ''}</div>
+      <div class="n">${d.total}</div>
+      <div class="split">${d.veg} vegetarisch · ${d.fleisch + d.fisch} Fleisch/Fisch</div></button>`;
+  }).join('');
+  document.querySelectorAll('.src').forEach(b => b.onclick = () => {
+    state.source = state.source === b.dataset.src ? '' : b.dataset.src;
+    loadStats(); loadRecipes(true);
+  });
+  const s = st.settings;
+  $('#settings').textContent = `${total} Rezepte im Pool · Ziel je Seite ${s.per_site_limit} (${Math.round(s.veg_share*100)} % vegetarisch) · max. ${s.max_time_min} Min.`;
+}
+
+async function loadStatus() {
+  const st = await api('/api/status');
+  running = st.running;
+  $('#msg').textContent = st.message;
+  $('#progress').textContent = st.running
+    ? `Läuft · ${st.site} · ${st.checked} Seiten geprüft · ${st.added} neue Rezepte`
+    : (st.finished_at ? `Letzter Lauf: ${st.added} neue Rezepte, ${st.checked} Seiten geprüft` : '');
+  $('#log').textContent = st.log.slice().reverse().join('\n');
+  $('#startBtn').disabled = st.running;
+  $('#startBtn').textContent = st.running ? 'Läuft …' : 'Pool aufbauen';
+  $('#stopBtn').hidden = !st.running;
+}
+
+async function loadRecipes(reset) {
+  if (reset) state.offset = 0;
+  const p = new URLSearchParams({source: state.source, diet: state.diet, q: state.q, limit: 60, offset: state.offset});
+  const data = await api('/api/recipes?' + p);
+  const html = data.items.map(r => `
+    <button class="card" data-id="${r.id}">
+      <div class="img" style="background-image:url('${esc(r.image || '')}')"></div>
+      <div class="body">
+        <h3>${esc(r.title)}</h3>
+        <div class="meta">${r.total_time ? r.total_time + ' Min · ' : ''}${esc(siteName(r.source))}</div>
+        <div>${dietBadge(r.diet)}${r.lang === 'en' ? '<span class="badge b-en">englisch</span>' : ''}</div>
+      </div>
+    </button>`).join('');
+  $('#grid').innerHTML = reset ? (html || '<div class="empty">Noch keine Rezepte. Tippe oben auf „Pool aufbauen“.</div>') : $('#grid').innerHTML + html;
+  state.offset += data.items.length;
+  $('#count').textContent = `${data.total} Rezepte`;
+  $('#moreBtn').hidden = state.offset >= data.total;
+  document.querySelectorAll('.card').forEach(c => c.onclick = () => openRecipe(c.dataset.id));
+}
+
+async function openRecipe(id) {
+  const r = await api('/api/recipes/' + id);
+  const dlg = $('#dlg');
+  dlg.innerHTML = `
+    <div class="dlg-img" style="background-image:url('${esc(r.image || '')}')"></div>
+    <div class="dlg-body">
+      <h2 style="font-size:24px">${esc(r.title)}</h2>
+      <div class="meta">${r.total_time ? r.total_time + ' Min · ' : ''}${r.yields ? esc(r.yields) + ' · ' : ''}${esc(siteName(r.source))}</div>
+      <div>${dietBadge(r.diet)}</div>
+      ${r.diet_hits.length ? `<div class="hits">Erkannt an: ${r.diet_hits.map(esc).join(' · ')}</div>` : ''}
+      <h3 style="font-size:17px">Zutaten</h3>
+      <ul>${r.ingredients.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      <h3 style="font-size:17px">Zubereitung</h3>
+      <ol>${r.instructions.map(i => `<li>${esc(i)}</li>`).join('')}</ol>
+      <div class="dlg-actions">
+        <a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Original öffnen</a>
+        ${r.diet !== 'vegetarisch' ? '<button class="btn" data-set="vegetarisch">Ist vegetarisch</button>' : '<button class="btn" data-set="fleisch">Hat doch Fleisch</button>'}
+        <button class="btn danger" data-del>Aus Pool entfernen</button>
+        <button class="btn" data-close style="margin-left:auto">Schließen</button>
+      </div>
+    </div>`;
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  const setBtn = dlg.querySelector('[data-set]');
+  setBtn.onclick = async () => {
+    await api(`/api/recipes/${id}/diet`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({diet: setBtn.dataset.set})});
+    dlg.close(); loadStats(); loadRecipes(true);
+  };
+  dlg.querySelector('[data-del]').onclick = async () => {
+    await api(`/api/recipes/${id}`, {method:'DELETE'});
+    dlg.close(); loadStats(); loadRecipes(true);
+  };
+  dlg.showModal();
+}
+
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
+  state.diet = c.dataset.diet; loadRecipes(true);
+});
+let t; $('#q').oninput = e => { clearTimeout(t); t = setTimeout(() => { state.q = e.target.value.trim(); loadRecipes(true); }, 300); };
+$('#moreBtn').onclick = () => loadRecipes(false);
+$('#startBtn').onclick = async () => { await api('/api/harvest', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}); loadStatus(); };
+$('#stopBtn').onclick = async () => { await api('/api/harvest/stop', {method:'POST'}); loadStatus(); };
+
+(async () => {
+  sites = await api('/api/sites');
+  await Promise.all([loadStats(), loadStatus(), loadRecipes(true)]);
+  setInterval(async () => {
+    const wasRunning = running;
+    await loadStatus();
+    if (running || wasRunning) { loadStats(); if (state.offset <= 60) loadRecipes(true); }
+  }, 5000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+services:
+  plate-date:
+    build: .
+    container_name: plate-date
+    restart: unless-stopped
+    ports:
+      - "8520:8520"
+    environment:
+      - TZ=Europe/Berlin
+      # Rezepte je Quelle (8 Quellen x 70 = ca. 560 Rezepte)
+      - PER_SITE_LIMIT=${PER_SITE_LIMIT:-70}
+      # Anteil vegetarischer Rezepte je Quelle
+      - VEG_SHARE=${VEG_SHARE:-0.8}
+      # Rezepte mit längerer Gesamtzeit werden übersprungen (Minuten)
+      - MAX_TIME_MIN=${MAX_TIME_MIN:-60}
+      # Pause zwischen zwei Abrufen in Sekunden (schont die Seiten)
+      - REQUEST_DELAY_SEC=${REQUEST_DELAY_SEC:-4}
+    volumes:
+      - plate_date_data:/data
+
+volumes:
+  plate_date_data:
