@@ -41,7 +41,8 @@ nav.tabs button.on{color:var(--terra-ink)}
 .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
 .bar i{display:block;height:4px;background:var(--terra);border-radius:2px;width:0;transition:width .3s}
 .stage{position:relative;flex:1;min-height:0;margin:16px 24px 0}
-.card{position:absolute;inset:0;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;perspective:1400px}
+.card{position:absolute;inset:0;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;perspective:1400px;will-change:transform;transition:transform .25s}
+.card.flipped{touch-action:pan-y}
 .card.behind{transform:translateY(10px) scale(.96);opacity:.9;pointer-events:none}
 .flip{position:absolute;inset:0;transition:transform .45s;transform-style:preserve-3d}
 .card.flipped .flip{transform:rotateY(180deg)}
@@ -171,7 +172,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SOURCES = {lecker:'lecker.de',foodwithlove:'foodwithlove.de',emmi:'emmikochteinfach.de',madamecuisine:'madamecuisine.de',eut:'essen-und-trinken.de',malteskitchen:'malteskitchen.de',eatsmarter:'eatsmarter.de',jamieoliver:'jamieoliver.com',hellofresh:'hellofresh.de',rewe:'rewe.de',foodboom:'foodboom.de'};
 const VOTE_ICON = {yes:'✓', no:'✕', heart:'♥'};
-let me = null, partner = null, deck = null, queue = [], busy = false;
+let me = null, partner = null, deck = null, queue = [];
 
 async function api(path, opts = {}) {
   const r = await fetch(path, {credentials:'same-origin', ...opts,
@@ -258,12 +259,23 @@ function cardHTML(r) {
     </div>
   </div>`;
 }
+let voteChain = Promise.resolve(), pending = 0;
+function makeCard(r, behind) {
+  const el = document.createElement('div');
+  el.className = 'card' + (behind ? ' behind' : '');
+  el.innerHTML = cardHTML(r);
+  return el;
+}
+function preload(list) {
+  list.forEach(r => { if (r && r.image) { const i = new Image(); i.src = r.image; } });
+}
+function setButtons() { document.querySelectorAll('#actions button').forEach(b => b.disabled = !queue.length); }
 function renderStage() {
   const st = $('#stage');
-  document.querySelectorAll('#actions button').forEach(b => b.disabled = !queue.length);
+  setButtons();
   if (!deck.week) {
     st.innerHTML = `<div class="empty"><h2>Noch keine Runde</h2><p>Jeden Samstag gibt es neue Rezepte. Du kannst die erste Runde auch jetzt starten.</p><button class="btn primary" id="newDeck">Runde jetzt starten</button></div>`;
-    $('#newDeck').onclick = newDeck; return;
+    $('#newDeck').onclick = () => newDeck(); return;
   }
   if (!queue.length) {
     const yes = deck.items.filter(i => i.my_vote && i.my_vote !== 'no').length;
@@ -271,56 +283,106 @@ function renderStage() {
     $('#toMatches').onclick = () => show('matches'); return;
   }
   st.innerHTML = '';
-  const [cur, next] = queue;
-  if (next) { const b = document.createElement('div'); b.className = 'card behind'; b.innerHTML = cardHTML(next); st.appendChild(b); }
-  const c = document.createElement('div'); c.className = 'card'; c.innerHTML = cardHTML(cur); st.appendChild(c);
-  attachDrag(c, cur);
+  if (queue[1]) st.appendChild(makeCard(queue[1], true));
+  const c = makeCard(queue[0], false); st.appendChild(c); attachDrag(c, queue[0]);
+  preload(queue.slice(1, 5));
+}
+// Nächste Karte sofort nachziehen, ohne auf den Server zu warten
+function advance() {
+  queue.shift();
+  renderHeader(); setButtons();
+  const st = $('#stage');
+  if (!queue.length) { setTimeout(renderStage, 320); return; }
+  let top = st.querySelector('.card.behind');
+  if (top) top.classList.remove('behind');
+  else { top = makeCard(queue[0], false); st.appendChild(top); }
+  attachDrag(top, queue[0]);
+  if (queue[1]) st.insertBefore(makeCard(queue[1], true), st.firstChild);
+  preload(queue.slice(2, 5));
 }
 function attachDrag(el, r) {
-  let sx = 0, sy = 0, dx = 0, dy = 0, dragging = false, moved = false;
+  let sx = 0, sy = 0, dx = 0, dy = 0, dragging = false, moved = false, raf = 0;
+  let lastX = 0, lastT = 0, vx = 0, downT = 0;
   const yes = el.querySelector('.stamp.yes'), no = el.querySelector('.stamp.no');
+  const paint = () => {
+    raf = 0;
+    el.style.transform = `translate(${dx}px, ${dy * .25}px) rotate(${dx / 18}deg)`;
+    yes.style.opacity = Math.max(0, Math.min(1, dx / 80)); no.style.opacity = Math.max(0, Math.min(1, -dx / 80));
+  };
+  const reset = () => {
+    dragging = false; dx = dy = 0;
+    el.style.transition = 'transform .25s'; el.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0;
+  };
   el.addEventListener('pointerdown', e => {
-    if (e.target.closest('a')) return;
-    if (el.classList.contains('flipped') && e.target.closest('.inner')) { moved = false; dragging = false; sx = e.clientX; sy = e.clientY; return; }
-    dragging = true; moved = false; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); el.style.transition = 'none';
+    if (el._gone || e.target.closest('a')) return;
+    sx = lastX = e.clientX; sy = e.clientY; lastT = downT = e.timeStamp; vx = 0; moved = false;
+    // Auf der Rückseite darf die Zutatenliste scrollen: dort erst ab deutlicher Seitwärtsbewegung ziehen
+    dragging = !(el.classList.contains('flipped') && e.target.closest('.inner'));
+    if (dragging) { el.setPointerCapture(e.pointerId); el.style.transition = 'none'; }
   });
   el.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (el._gone) return;
+    const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!dragging) {
+      if (Math.abs(mx) > 14 && Math.abs(mx) > Math.abs(my) * 1.5) { dragging = true; el.setPointerCapture(e.pointerId); el.style.transition = 'none'; }
+      else return;
+    }
+    dx = mx; dy = my;
     if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
-    el.style.transform = `translate(${dx}px, ${dy * .3}px) rotate(${dx / 18}deg)`;
-    yes.style.opacity = Math.max(0, Math.min(1, dx / 90)); no.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+    const dt = e.timeStamp - lastT;
+    if (dt > 0) { vx = 0.7 * vx + 0.3 * ((e.clientX - lastX) / dt); lastX = e.clientX; lastT = e.timeStamp; }
+    if (!raf) raf = requestAnimationFrame(paint);
   });
   el.addEventListener('pointerup', e => {
-    const wasDrag = dragging; dragging = false;
-    if (!moved) {
-      if (Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6 && !e.target.closest('a')) el.classList.toggle('flipped');
-      el.style.transform = ''; return;
+    if (el._gone) return;
+    // Gesamtbewegung beim Loslassen nachrechnen – bei schnellen Wischern fehlen oft Zwischenschritte
+    const ux = e.clientX - sx, uy = e.clientY - sy;
+    if (Math.abs(ux) > 6 || Math.abs(uy) > 6) moved = true;
+    if (!dragging && moved && Math.abs(ux) > 30 && Math.abs(ux) > Math.abs(uy) * 1.5) dragging = true;
+    if (dragging) {
+      dx = ux; dy = uy;
+      const total = e.timeStamp - downT;
+      if (!vx && total > 0) vx = ux / total;
     }
-    if (!wasDrag) return;
-    if (Math.abs(dx) > 90) fling(el, r, dx > 0 ? 'yes' : 'no');
-    else { el.style.transition = 'transform .25s'; el.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0; }
-    dx = dy = 0;
+    if (!moved) {
+      dragging = false;
+      if (!e.target.closest('a')) el.classList.toggle('flipped');
+      return;
+    }
+    if (!dragging) return;
+    dragging = false;
+    const w = el.offsetWidth || 340;
+    const fast = Math.abs(vx) > 0.45 && Math.abs(dx) > 35 && Math.sign(vx) === Math.sign(dx);
+    if (Math.abs(dx) > w * 0.28 || fast) fling(el, r, dx > 0 ? 'yes' : 'no');
+    else reset();
   });
+  el.addEventListener('pointercancel', () => { if (!el._gone) reset(); });
 }
 function fling(el, r, choice) {
-  if (busy) return;
-  el.style.transition = 'transform .35s ease-in, opacity .35s';
+  if (el._gone) return;
+  el._gone = true;
+  el.style.pointerEvents = 'none';
+  el.style.transition = 'transform .32s ease-out, opacity .32s';
   const dir = choice === 'no' ? -1 : 1;
-  el.style.transform = choice === 'heart' ? 'translateY(-120%) scale(.9)' : `translate(${dir * 140}%, 40px) rotate(${dir * 22}deg)`;
+  el.style.transform = choice === 'heart' ? 'translateY(-120%) scale(.9)' : `translate(${dir * 150}%, 30px) rotate(${dir * 24}deg)`;
   el.style.opacity = '0';
+  setTimeout(() => el.remove(), 360);
+  const it = deck.items.find(i => i.id === r.id); if (it) it.my_vote = choice;
+  advance();
   sendVote(r, choice);
 }
-async function sendVote(r, choice) {
-  busy = true;
-  try {
-    const res = await api('/api/vote', {method:'POST', body: JSON.stringify({recipe_id: r.id, vote: choice})});
-    const it = deck.items.find(i => i.id === r.id); it.my_vote = choice; it.partner_vote = res.partner_vote;
-    queue = queue.filter(i => i.id !== r.id);
-    setTimeout(() => { renderHeader(); renderStage(); busy = false; }, 280);
-    if (res.match) showMatch(r, 'match');
-    else if (choice === 'heart' && res.added) toast('♥ Direkt ins Kochbuch');
-  } catch (e) { busy = false; toast('Hat nicht geklappt, bitte nochmal'); renderStage(); }
+function sendVote(r, choice) {
+  pending++;
+  voteChain = voteChain.then(async () => {
+    try {
+      const res = await api('/api/vote', {method:'POST', body: JSON.stringify({recipe_id: r.id, vote: choice})});
+      const it = deck.items.find(i => i.id === r.id); if (it) it.partner_vote = res.partner_vote;
+      if (res.match) showMatch(r);
+      else if (choice === 'heart' && res.added) toast('♥ Direkt ins Kochbuch');
+    } catch (e) {
+      if (e.message !== 'login') { toast('Stimme nicht gespeichert – lade neu'); await loadDeck(); }
+    } finally { pending--; }
+  });
 }
 function showMatch(r) {
   $('#matchPic').style.backgroundImage = `url('${(r.image || '').replace(/'/g, '%27')}')`;
@@ -330,7 +392,8 @@ function showMatch(r) {
 }
 $('#matchClose').onclick = () => $('#matchOverlay').classList.remove('on');
 document.querySelectorAll('#actions button').forEach(b => b.onclick = () => {
-  const el = document.querySelector('#stage .card:not(.behind)'); if (!el || !queue.length) return;
+  const el = [...document.querySelectorAll('#stage .card:not(.behind)')].find(c => !c._gone);
+  if (!el || !queue.length) return;
   fling(el, queue[0], b.dataset.vote);
 });
 async function newDeck(replace = false) {
@@ -387,7 +450,7 @@ async function loadSettings() {
     <h1 style="font-size:28px">Einstellungen</h1>
     <div class="section"><div class="panel">
       <h2 style="font-size:18px">Wochenrunde</h2>
-      <p>Jeden ${DAYS[s.deck_weekday]} ab ${s.deck_hour} Uhr gibt es ${s.veg_count} vegetarische Rezepte und ${s.meat_count} mit Fleisch. Höchstens ${s.long_per_week} davon dauern länger als ${s.quick_max} Minuten.</p>
+      <p>Jeden ${DAYS[s.deck_weekday]} ab ${s.deck_hour} Uhr gibt es ${s.veg_count} vegetarische Rezepte und ${s.meat_count} mit Fleisch. Mindestens ${s.veg_count + s.meat_count - s.long_per_week} davon dauern höchstens ${s.quick_max} Minuten.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn small" id="sNew">Runde jetzt starten</button>
         <button class="btn small" id="sShuffle">Diese Runde neu mischen</button>
@@ -428,7 +491,7 @@ async function start() {
   await loadDeck();
   loadMatches();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { loadDeck(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !pending) { loadDeck(); } });
 start();
 </script>
 </body>

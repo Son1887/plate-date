@@ -23,13 +23,13 @@ services:
       - USER2_NAME=${USER2_NAME:-Helen}
       - USER2_PIN=${USER2_PIN:-}
       # Wochenrunde: Anzahl Rezepte und Zeitpunkt (Wochentag 0=Mo … 5=Sa)
-      - VEG_COUNT=${VEG_COUNT:-15}
+      - VEG_COUNT=${VEG_COUNT:-18}
       - MEAT_COUNT=${MEAT_COUNT:-2}
       - DECK_WEEKDAY=${DECK_WEEKDAY:-5}
       - DECK_HOUR=${DECK_HOUR:-6}
-      # Schnelle Rezepte bis QUICK_MAX_MIN Minuten, höchstens LONG_PER_WEEK längere pro Runde
-      - QUICK_MAX_MIN=${QUICK_MAX_MIN:-35}
-      - LONG_PER_WEEK=${LONG_PER_WEEK:-4}
+      # Mindestens (Gesamtzahl − LONG_PER_WEEK) Rezepte bis QUICK_MAX_MIN Minuten
+      - QUICK_MAX_MIN=${QUICK_MAX_MIN:-30}
+      - LONG_PER_WEEK=${LONG_PER_WEEK:-5}
       # Mealie-Anbindung (leer = aus)
       - MEALIE_URL=${MEALIE_URL:-}
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}

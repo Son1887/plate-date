@@ -15,7 +15,7 @@ Selbst gehostet · Docker · für Synology/Portainer gemacht
 
 ## Worum es geht
 
-„Was kochen wir diese Woche?“ ist am Wochenende schnell beantwortet: Plate Date stellt jeden Samstag 17 Rezepte zusammen, 15 vegetarisch und 2 mit Fleisch. Beide wischen auf dem Handy nach rechts oder links, ohne zu sehen, wie der andere abgestimmt hat. Mögen beide ein Rezept, ist es ein Match und wandert automatisch ins gemeinsame Kochbuch in [Mealie](https://mealie.io).
+„Was kochen wir diese Woche?“ ist am Wochenende schnell beantwortet: Plate Date stellt jeden Samstag 20 Rezepte zusammen, 18 vegetarisch und 2 mit Fleisch. Beide wischen auf dem Handy nach rechts oder links, ohne zu sehen, wie der andere abgestimmt hat. Mögen beide ein Rezept, ist es ein Match und wandert automatisch ins gemeinsame Kochbuch in [Mealie](https://mealie.io).
 
 <p align="center">
   <img src="docs/screenshots/02-swipen.png" width="23%" alt="Swipen">
@@ -33,7 +33,7 @@ Selbst gehostet · Docker · für Synology/Portainer gemacht
 - **Matches-Übersicht**: Treffer der Woche, „Wartet auf …“, eure Stimmen und frühere Wochen
 - **Mealie-Anbindung**: Matches und Herz-Rezepte werden per URL importiert und mit dem Tag „Plate Date“ versehen
 - **Rezept-Pool**: liest Rezepte von ausgewählten Seiten ein, erkennt vegetarisch, Fleisch und Fisch, nimmt nur Hauptgerichte (keine Kekse, Kuchen oder Getränke), filtert lange Rezepte und Doppelte
-- **Schnell unter der Woche**: die meisten Rezepte einer Runde dauern höchstens 35 Minuten, nur wenige länger
+- **Schnell unter der Woche**: mindestens 15 der 20 Rezepte dauern höchstens 30 Minuten
 - **Als App aufs Handy**: über „Zum Home-Bildschirm“ mit eigenem Symbol
 
 <p align="center">
@@ -52,7 +52,7 @@ Selbst gehostet · Docker · für Synology/Portainer gemacht
 
 ```
 Rezeptseiten ──► Rezept-Pool ──► Wochenrunde (Sa) ──► Swipen zu zweit ──► Match / ♥ ──► Mealie
-                 (SQLite)         15 veg + 2 Fleisch     verdeckt              Tag „Plate Date“
+                 (SQLite)         18 veg + 2 Fleisch     verdeckt              Tag „Plate Date“
 ```
 
 Der Rezept-Pool liest die strukturierten Rezeptdaten der Seiten aus, langsam, mit Pausen und gemäß `robots.txt`. Er ist nur für den privaten Gebrauch gedacht.
@@ -91,10 +91,10 @@ Anpassbar in [`app/sites.py`](app/sites.py).
 |---|---|---|
 | `USER1_NAME` / `USER1_PIN` | Sebastian / leer | erste Person, leere PIN = Anmeldung ohne PIN |
 | `USER2_NAME` / `USER2_PIN` | Helen / leer | zweite Person |
-| `VEG_COUNT` / `MEAT_COUNT` | 15 / 2 | Rezepte pro Runde |
+| `VEG_COUNT` / `MEAT_COUNT` | 18 / 2 | Rezepte pro Runde |
 | `DECK_WEEKDAY` / `DECK_HOUR` | 5 / 6 | neue Runde samstags ab 6 Uhr (0 = Montag) |
-| `QUICK_MAX_MIN` | 35 | „schnell“ heißt bis zu so vielen Minuten |
-| `LONG_PER_WEEK` | 4 | so viele Rezepte pro Runde dürfen länger dauern |
+| `QUICK_MAX_MIN` | 30 | „schnell“ heißt bis zu so vielen Minuten |
+| `LONG_PER_WEEK` | 5 | höchstens so viele Rezepte pro Runde dürfen länger dauern |
 | `MEALIE_URL` | leer | z. B. `http://192.168.178.136:9925` |
 | `MEALIE_API_TOKEN` | leer | API-Token aus Mealie |
 | `MEALIE_TAG` | Plate Date | Tag für importierte Rezepte |
