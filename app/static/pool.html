@@ -49,6 +49,10 @@ input[type=search]{font:inherit;padding:9px 14px;border-radius:999px;border:1.5p
 .b-en{background:#E8E1F0;color:#4B3A66}
 .more{display:flex;justify-content:center;margin-top:20px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
+.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.offer{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
+.offer b{font-size:14px}
+.offer .price{color:var(--terra-ink);font-weight:600}
 dialog{border:none;border-radius:22px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(43,36,32,.45)}
 .dlg-img{aspect-ratio:16/9;background:#D9C3A5 center/cover no-repeat}
@@ -87,6 +91,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   <section class="panel">
     <h2 style="font-size:20px;margin-bottom:12px">Quellen</h2>
     <div class="sources" id="sources"></div>
+  </section>
+
+  <section class="panel" id="angebote">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+      <h2 style="font-size:20px">Angebote dieser Woche</h2>
+      <button class="btn" id="offerBtn">Angebote jetzt holen</button>
+    </div>
+    <div class="small" id="offerStatus" style="margin:6px 0 12px"></div>
+    <div id="offerList" class="offers"></div>
   </section>
 
   <section class="panel">
@@ -243,6 +256,22 @@ $('#resetBtn').onclick = async () => {
   catch (e) { $('#testOut').textContent = 'Bitte erst den laufenden Durchgang stoppen.'; }
 };
 
+function euro(v) { return v == null ? '' : Number(v).toFixed(2).replace('.', ',') + ' €'; }
+async function loadOffers() {
+  const st = await api('/api/offers/status');
+  const when = st.updated_at ? new Date(st.updated_at * 1000).toLocaleString('de-DE') : 'noch nie';
+  $('#offerStatus').textContent = st.running ? st.message : (st.error ? `Fehler: ${st.error}` : `${st.count} Angebote von ${st.retailers.join(', ')} für PLZ ${st.zip} · zuletzt geholt: ${when}`);
+  $('#offerBtn').disabled = st.running;
+  if (st.running) { setTimeout(loadOffers, 3000); }
+  const list = await api('/api/offers');
+  const by = {};
+  list.forEach(o => (by[o.keyword] = by[o.keyword] || []).push(o));
+  $('#offerList').innerHTML = Object.keys(by).length ? Object.entries(by).map(([kw, os]) => `<div class="offer"><b>${esc(kw)}</b>${os.slice(0, 4).map(o =>
+    `<div>${esc(o.retailer)} · ${esc(o.product)}${o.brand ? ` (${esc(o.brand)})` : ''} · <span class="price">${euro(o.price)}</span>${o.valid_to ? ` · bis ${esc(o.valid_to.split('-').reverse().slice(0, 2).join('.'))}` : ''}</div>`).join('')}</div>`).join('')
+    : '<div class="small">Noch keine Angebote.</div>';
+}
+$('#offerBtn').onclick = async () => { try { await api('/api/offers/refresh', {method:'POST'}); } catch (e) {} setTimeout(loadOffers, 800); };
+
 document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
   state.diet = c.dataset.diet; loadRecipes(true);
@@ -254,7 +283,7 @@ $('#stopBtn').onclick = async () => { await api('/api/harvest/stop', {method:'PO
 
 (async () => {
   sites = await api('/api/sites');
-  await Promise.all([loadStats(), loadStatus(), loadRecipes(true)]);
+  await Promise.all([loadStats(), loadStatus(), loadRecipes(true), loadOffers()]);
   setInterval(async () => {
     const wasRunning = running;
     await loadStatus();

@@ -34,6 +34,13 @@ services:
       - MEALIE_URL=${MEALIE_URL:-}
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
       - MEALIE_TAG=${MEALIE_TAG:-Plate Date}
+      # Angebote (über Marktguru): Postleitzahl und Händler
+      - OFFER_ZIP=${OFFER_ZIP:-50226}
+      - OFFER_RETAILERS=${OFFER_RETAILERS:-REWE,ALDI SÜD,EDEKA}
+      - OFFER_HOUR=${OFFER_HOUR:-5}
+      # Sprachmodell für Übersetzung, Fleisch-Alternative und Monsieur Cuisine (leer = aus)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-haiku-5-5}
     volumes:
       - plate_date_data:/data
     depends_on:

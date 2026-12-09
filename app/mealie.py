@@ -3,9 +3,11 @@ import logging
 import os
 import threading
 
+import uuid
+
 import httpx
 
-from . import db
+from . import db, llm
 
 log = logging.getLogger("platedate.mealie")
 _push_lock = threading.Lock()
@@ -60,8 +62,8 @@ def _set(recipe_id: int, status: str, slug: str | None = None, error: str | None
         db.conn().commit()
 
 
-def _ensure_tag(c: httpx.Client) -> dict:
-    name = tag_name()
+def _ensure_tag(c: httpx.Client, name: str | None = None) -> dict:
+    name = name or tag_name()
     r = c.get("/api/organizers/tags", params={"search": name, "perPage": 50})
     r.raise_for_status()
     for t in r.json().get("items", []):
@@ -101,11 +103,13 @@ def push(recipe_id: int) -> None:
             tag = _ensure_tag(c)
             r = c.get(f"/api/recipes/{slug}")
             r.raise_for_status()
-            tags = r.json().get("tags") or []
+            current = r.json()
+            tags = current.get("tags") or []
             if not any(t.get("id") == tag.get("id") for t in tags):
                 tags.append(tag)
                 r = c.patch(f"/api/recipes/{slug}", json={"tags": tags})
                 r.raise_for_status()
+            slug = _enrich_in_mealie(c, rec, slug, current, tags) or slug
         _set(recipe_id, "ok", slug=slug)
         log.info("Nach Mealie übertragen: %s → %s", rec["title"], slug)
     except Exception as e:  # noqa: BLE001
@@ -116,6 +120,58 @@ def push(recipe_id: int) -> None:
 def _push_locked(recipe_id: int) -> None:
     with _push_lock:  # nacheinander, damit der Tag nicht doppelt angelegt wird
         push(recipe_id)
+
+
+def _step(text: str, title: str = "") -> dict:
+    return {"id": str(uuid.uuid4()), "title": title, "text": text, "ingredientReferences": []}
+
+
+def _enrich_in_mealie(c: httpx.Client, rec: dict, slug: str, current: dict, tags: list) -> str | None:
+    """Deutsche Fassung, Monsieur-Cuisine-Version und Fleisch-Alternative ergänzen."""
+    if not llm.configured():
+        return None
+    ex = llm.enrich(rec) or {}
+    mc = llm.mc_steps(rec) if ex.get("mc_worth") else None
+    patch: dict = {}
+    steps = current.get("recipeInstructions") or []
+    if ex.get("steps_de"):
+        steps = [_step(s) for s in ex["steps_de"]]
+    if mc:
+        steps = [dict(s) for s in steps]
+        if steps:
+            steps[0]["title"] = "Klassisch"
+        steps += [_step(s, "Monsieur Cuisine" if i == 0 else "") for i, s in enumerate(mc)]
+    if ex.get("steps_de") or mc:
+        patch["recipeInstructions"] = steps
+    if ex.get("title_de"):
+        patch["name"] = ex["title_de"]
+    if ex.get("meat_alt"):
+        notes = list(current.get("notes") or [])
+        notes.append({"title": "Fleischfreie Alternative", "text": ex["meat_alt"]})
+        patch["notes"] = notes
+    if mc:
+        mc_tag = _ensure_tag(c, "Monsieur Cuisine")
+        if not any(t.get("id") == mc_tag.get("id") for t in tags):
+            patch["tags"] = tags + [mc_tag]
+    if ex.get("ingredients_de"):
+        patch["recipeIngredient"] = [
+            {"referenceId": str(uuid.uuid4()), "note": i, "display": i, "originalText": i,
+             "quantity": 0, "unit": None, "food": None, "disableAmount": True}
+            for i in ex["ingredients_de"]]
+    if not patch:
+        return None
+    r = c.patch(f"/api/recipes/{slug}", json=patch)
+    if r.status_code >= 400 and "recipeIngredient" in patch:
+        # ältere/neuere Mealie-Versionen erwarten ein anderes Zutatenformat – ohne Zutaten erneut
+        patch.pop("recipeIngredient")
+        r = c.patch(f"/api/recipes/{slug}", json=patch)
+    if r.status_code >= 400:
+        log.warning("Mealie-Ergänzung für %s fehlgeschlagen: %s %s", slug, r.status_code, r.text[:200])
+        return None
+    try:
+        return r.json().get("slug") or slug
+    except Exception:  # noqa: BLE001
+        return slug
 
 
 def push_async(recipe_id: int) -> None:

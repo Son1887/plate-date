@@ -61,6 +61,10 @@ nav.tabs button.on{color:var(--terra-ink)}
 .tag.olive{background:var(--olive-bg);color:var(--olive-ink)}
 .tag.lang{background:#ECE6F2;color:#4B3A66}
 .hint{font-size:12px;color:var(--muted)}
+.tag b.mc{font-size:10px;border:1.5px solid currentColor;border-radius:4px;padding:0 3px}
+.alt{font-size:13px;color:var(--terra-ink);line-height:1.35}
+.offerbox{background:var(--terra-bg);color:var(--terra-ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;display:flex;flex-direction:column;gap:2px}
+.offerbox.olive{background:var(--olive-bg);color:var(--olive-ink)}
 .back .inner{overflow-y:auto;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px}
 .back h3{font-size:17px}
 .back ul,.back ol{margin:0;padding-left:20px;line-height:1.55}
@@ -227,10 +231,22 @@ function renderHeader() {
   $('#progPartner').textContent = deck.partner && total ? `${deck.partner}: ${deck.partner_done} bewertet` : '';
   $('#bar').style.width = total ? (mine / total * 100) + '%' : '0';
 }
+const TAG_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>';
+function offerTag(r) {
+  if (!r.offers || !r.offers.length) return '';
+  const names = r.offers.slice(0, 3).map(o => o.keyword).join(', ');
+  const shops = [...new Set(r.offers.slice(0, 3).map(o => o.retailer))].join(' / ');
+  return `<span class="tag terra">${TAG_ICON}Im Angebot: ${esc(names)} · ${esc(shops)}</span>`;
+}
+function mcTag(r) {
+  if (!r.mc_worth) return '';
+  return `<span class="tag olive"><b class="mc">MC</b>${r.mc_saves ? `spart ca. ${r.mc_saves} Min.` : 'lohnt sich'}</span>`;
+}
 function cardHTML(r) {
   const meat = r.diet !== 'vegetarisch';
   const time = r.total_time ? `${r.total_time} Min` : '';
   const meta = [time, r.yields, SOURCES[r.source] || r.source].filter(Boolean).join(' · ');
+  const tags = [offerTag(r), mcTag(r), (r.lang === 'en' && !r.translated) ? '<span class="tag lang">Englisch · Übersetzung folgt</span>' : ''].filter(Boolean).join('');
   return `
   <div class="flip">
     <div class="face front">
@@ -241,14 +257,18 @@ function cardHTML(r) {
       <div class="info">
         <h2>${esc(r.title)}</h2>
         <span class="meta">${esc(meta)}</span>
-        ${r.lang === 'en' ? '<div class="tags"><span class="tag lang">Englisch · Übersetzung folgt</span></div>' : ''}
+        ${tags ? `<div class="tags">${tags}</div>` : ''}
+        ${r.meat_alt ? `<span class="alt"><b>Fleischfrei:</b> ${esc(r.meat_alt)}</span>` : ''}
         <span class="hint">Tippen für Zutaten und Schritte</span>
       </div>
     </div>
     <div class="face back">
       <div class="inner">
         <h2 style="font-size:21px">${esc(r.title)}</h2>
-        <span class="meta">${esc(meta)}</span>
+        <span class="meta">${esc(meta)}${r.translated ? ' · übersetzt' : ''}</span>
+        ${r.offers && r.offers.length ? `<div class="offerbox"><b>Diese Woche im Angebot</b>${r.offers.map(o => `<div>${esc(o.keyword)}: ${esc(o.product)} · ${esc(o.retailer)}${o.price != null ? ` · ${Number(o.price).toFixed(2).replace('.', ',')} €` : ''}</div>`).join('')}</div>` : ''}
+        ${r.meat_alt ? `<div class="offerbox olive"><b>Fleischfreie Alternative</b><div>${esc(r.meat_alt)}</div></div>` : ''}
+        ${r.mc_worth ? `<div class="offerbox olive"><b>Monsieur Cuisine</b><div>${esc(r.mc_note || 'Lohnt sich für dieses Gericht.')} Die MC-Schritte kommen beim Match mit ins Kochbuch.</div></div>` : ''}
         <h3>Zutaten</h3>
         <ul>${r.ingredients.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
         <h3>Zubereitung</h3>
@@ -443,6 +463,12 @@ async function loadMatches() {
 }
 
 // ---------- Einstellungen ----------
+function offerText(o) {
+  if (!o) return '';
+  if (o.error) return `Fehler beim letzten Abruf: ${o.error}`;
+  const when = o.updated_at ? new Date(o.updated_at * 1000).toLocaleString('de-DE', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}) : null;
+  return when ? `${o.count} passende Angebote von ${o.retailers.join(', ')} für ${o.zip} · zuletzt ${when}` : `Noch keine Angebote geholt (${o.retailers.join(', ')} für ${o.zip}). Sie werden täglich früh morgens aktualisiert.`;
+}
 const DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 async function loadSettings() {
   const s = await api('/api/settings');
@@ -465,6 +491,22 @@ async function loadSettings() {
       </div>
     </div></div>
     <div class="section"><div class="panel">
+      <h2 style="font-size:18px">Angebote</h2>
+      <p id="offerMsg">${esc(offerText(s.offers))}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small" id="sOffers">Angebote jetzt holen</button>
+        <a class="btn small" href="/pool#angebote">Angebote ansehen</a>
+      </div>
+    </div></div>
+    <div class="section"><div class="panel">
+      <h2 style="font-size:18px">Sprachmodell</h2>
+      <p id="llmMsg">${s.llm.configured ? `Eingerichtet (${esc(s.llm.model)}) · übersetzt, schlägt Alternativen vor und schreibt die Monsieur-Cuisine-Schritte.` : 'Noch nicht eingerichtet. Trag ANTHROPIC_API_KEY in Portainer ein.'}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small" id="sLlm">Verbindung testen</button>
+        <button class="btn small" id="sEnrich">Diese Runde neu aufbereiten</button>
+      </div>
+    </div></div>
+    <div class="section"><div class="panel">
       <h2 style="font-size:18px">Rezept-Pool</h2>
       <p>${s.pool} Rezepte im Pool · ${s.cookbook} im Kochbuch</p>
       <a class="btn small" href="/pool" style="align-self:flex-start">Pool verwalten</a>
@@ -478,6 +520,20 @@ async function loadSettings() {
   $('#sCheck').onclick = async () => { const r = await api('/api/mealie/check'); $('#mealieMsg').textContent = r.message; };
   $('#sRetry').onclick = async () => { const r = await api('/api/mealie/retry', {method:'POST'}); toast(`${r.started} Rezept(e) werden übertragen`); };
   $('#sOut').onclick = async () => { await api('/api/logout', {method:'POST'}); showLogin(); };
+  $('#sOffers').onclick = async () => {
+    try { await api('/api/offers/refresh', {method:'POST'}); } catch (e) {}
+    $('#offerMsg').textContent = 'Läuft … das dauert 2 bis 4 Minuten.';
+    const t = setInterval(async () => {
+      const st = await api('/api/offers/status');
+      $('#offerMsg').textContent = st.running ? st.message : offerText(st);
+      if (!st.running) { clearInterval(t); loadDeck(); }
+    }, 3000);
+  };
+  $('#sLlm').onclick = async () => { $('#llmMsg').textContent = 'Teste …'; const r = await api('/api/llm/check'); $('#llmMsg').textContent = r.message; };
+  $('#sEnrich').onclick = async () => {
+    try { const r = await api('/api/llm/enrich-deck', {method:'POST'}); toast(`${r.started} Rezepte werden aufbereitet`); }
+    catch (e) { toast('Sprachmodell ist nicht eingerichtet'); }
+  };
 }
 
 // ---------- Start ----------

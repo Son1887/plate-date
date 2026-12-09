@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db, deck, harvester, mealie
+from . import db, deck, harvester, llm, mealie, offers
 from .sites import SITES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -20,6 +20,8 @@ COOKIE = "pd_token"
 @app.on_event("startup")
 def startup():
     db.conn()
+    offers.init_tables()
+    llm.init_tables()
     deck.start_scheduler()
     if os.environ.get("AUTO_HARVEST_ON_START", "false").lower() == "true":
         harvester.run()
@@ -132,7 +134,50 @@ def get_settings(user: str = Depends(current_user)):
         "deck_weekday": deck.DECK_WEEKDAY, "deck_hour": deck.DECK_HOUR,
         "quick_max": deck.QUICK_MAX_MIN, "long_per_week": deck.LONG_PER_WEEK,
         "mealie": {"configured": mealie.configured(), "url": mealie.base_url(), "tag": mealie.tag_name()},
+        "llm": {"configured": llm.configured(), "model": llm.MODEL},
+        "offers": offers.status(),
     }
+
+
+@app.get("/api/llm/check")
+def llm_check(user: str = Depends(current_user)):
+    return llm.check()
+
+
+@app.post("/api/llm/enrich-deck")
+def llm_enrich_deck(user: str = Depends(current_user)):
+    if not llm.configured():
+        raise HTTPException(400, "ANTHROPIC_API_KEY ist nicht gesetzt")
+    wk = deck.current_week()
+    if not wk:
+        return {"started": 0}
+    with db._lock:
+        ids = [r[0] for r in db.conn().execute("SELECT recipe_id FROM deck_items WHERE week_id=?", (wk["id"],))]
+    llm.enrich_many_async([r for i in ids if (r := db.get_recipe(i))], force=True)
+    return {"started": len(ids)}
+
+
+@app.get("/api/llm/status")
+def llm_status(user: str = Depends(current_user)):
+    return {"configured": llm.configured(), "model": llm.MODEL, **llm.BG}
+
+
+@app.get("/api/offers/status")
+def offers_status(user: str = Depends(current_user)):
+    return offers.status()
+
+
+@app.post("/api/offers/refresh")
+def offers_refresh(user: str = Depends(current_user)):
+    if offers.STATUS["running"]:
+        raise HTTPException(409, "Läuft bereits")
+    offers.refresh_async()
+    return {"started": True}
+
+
+@app.get("/api/offers")
+def offers_list(user: str = Depends(current_user)):
+    return offers.list_offers()
 
 
 @app.get("/api/mealie/check")

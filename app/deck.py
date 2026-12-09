@@ -8,7 +8,7 @@ import secrets
 import threading
 import time
 
-from . import db, mealie
+from . import db, llm, mealie, offers
 
 log = logging.getLogger("platedate.deck")
 
@@ -116,24 +116,30 @@ def _is_quick(row) -> bool:
     return bool(row["total_time"]) and row["total_time"] <= QUICK_MAX_MIN
 
 
-def _pick(diet_sql: str, count: int, exclude: set[int], quick: bool | None = None) -> list[int]:
-    """quick=True: nur schnelle, quick=False: nur längere/unbekannte, None: alle."""
+def _pick(diet_sql: str, count: int, exclude: set[int], quick: bool | None = None,
+          offer_map: dict | None = None, taken: set[int] | None = None) -> list[int]:
+    """quick=True: nur schnelle, quick=False: nur längere/unbekannte, None: alle.
+    Rezepte mit Zutaten im Angebot werden bevorzugt."""
     if count <= 0:
         return []
     with db._lock:
         rows = db.conn().execute(
-            f"SELECT id, source, total_time FROM recipes WHERE {diet_sql}"
+            f"SELECT id, source, total_time, ingredients FROM recipes WHERE {diet_sql}"
         ).fetchall()
     if quick is not None:
         rows = [r for r in rows if _is_quick(r) == quick]
+    taken = taken or set()
+    rows = [r for r in rows if r["id"] not in taken]  # schon in dieser Runde: nie doppelt
     fresh = [r for r in rows if r["id"] not in exclude]
     pool = fresh if len(fresh) >= count else list(rows)
     # Quellen abwechseln, damit nicht 10 Rezepte von derselben Seite kommen
+    def score(r) -> float:
+        hits = len(offers.recipe_offers(json.loads(r["ingredients"]), offer_map)) if offer_map else 0
+        return min(hits, 3) + random.random() * 1.5
+
     by_src: dict[str, list[int]] = {}
-    for r in pool:
+    for r in sorted(pool, key=score):  # aufsteigend, pop() nimmt die besten zuerst
         by_src.setdefault(r["source"], []).append(r["id"])
-    for ids in by_src.values():
-        random.shuffle(ids)
     order = list(by_src)
     random.shuffle(order)
     picked: list[int] = []
@@ -157,13 +163,15 @@ def create_deck(monday: dt.date | None = None, replace: bool = False) -> dict:
     # erst schnelle Rezepte (anteilig auf vegetarisch und Fleisch verteilt) …
     meat_quick = round(MEAT_COUNT * quick_target / total) if total else 0
     veg_quick = quick_target - meat_quick
-    meat = _pick("diet IN ('fleisch','fisch')", min(meat_quick, MEAT_COUNT), exclude, quick=True)
-    veg = _pick("diet='vegetarisch'", min(veg_quick, VEG_COUNT), exclude, quick=True)
+    offer_map = offers.active_offers(monday)
+    meat = _pick("diet IN ('fleisch','fisch')", min(meat_quick, MEAT_COUNT), exclude, quick=True, offer_map=offer_map)
+    veg = _pick("diet='vegetarisch'", min(veg_quick, VEG_COUNT), exclude, quick=True, offer_map=offer_map,
+                taken=set(meat))
     # … dann die restlichen Plätze mit beliebigen Rezepten (schnell oder länger) auffüllen
     for diet_sql, lst, target in (("diet IN ('fleisch','fisch')", meat, MEAT_COUNT),
                                   ("diet='vegetarisch'", veg, VEG_COUNT)):
-        lst += _pick(diet_sql, target - len(lst), exclude | set(lst))
-    ids = veg + meat
+        lst += _pick(diet_sql, target - len(lst), exclude, offer_map=offer_map, taken=set(veg) | set(meat))
+    ids = list(dict.fromkeys(veg + meat))
     random.shuffle(ids)
     with db._lock:
         c = db.conn()
@@ -177,10 +185,33 @@ def create_deck(monday: dt.date | None = None, replace: bool = False) -> dict:
         c.commit()
     log.info("Neue Runde %s mit %d Rezepten (%d vegetarisch, %d Fleisch/Fisch)",
              wid, len(ids), len(veg), len(meat))
+    llm.enrich_many_async([r for i in ids if (r := db.get_recipe(i))])
     return {"week_id": wid, "created": True, "count": len(ids)}
 
 
 # ---------- Abstimmen ----------
+
+def apply_extra(d: dict, ex: dict | None) -> dict:
+    """Deutsche Fassung, Fleisch-Alternative und MC-Einschätzung ins Rezept übernehmen."""
+    d["meat_alt"] = d["mc_worth"] = d["mc_saves"] = d["mc_note"] = None
+    d["translated"] = False
+    if not ex:
+        return d
+    if ex.get("title_de"):
+        d["orig_title"] = d["title"]
+        d["title"] = ex["title_de"]
+        d["translated"] = True
+    if ex.get("ingredients_de"):
+        d["ingredients"] = ex["ingredients_de"]
+    if ex.get("steps_de"):
+        d["instructions"] = ex["steps_de"]
+    d["meat_alt"] = ex.get("meat_alt")
+    d["mc_worth"] = ex.get("mc_worth")
+    d["mc_saves"] = ex.get("mc_saves")
+    d["mc_note"] = ex.get("mc_note")
+    return d
+
+
 
 def _summary(row) -> dict:
     d = dict(row)
@@ -207,11 +238,15 @@ def deck_for(user: str) -> dict:
         votes = c.execute("SELECT recipe_id, user, vote FROM votes WHERE week_id=?",
                           (wk["id"],)).fetchall()
         cb = {r[0]: r[1] for r in c.execute("SELECT recipe_id, reason FROM cookbook").fetchall()}
+    offer_map = offers.active_offers(monday)
+    extras = llm.extras_for([r["id"] for r in rows])
     mine = {v["recipe_id"]: v["vote"] for v in votes if v["user"] == user}
     theirs = {v["recipe_id"]: v["vote"] for v in votes if v["user"] == partner}
     items = []
     for r in rows:
         d = _summary(r)
+        apply_extra(d, extras.get(r["id"]))
+        d["offers"] = offers.recipe_offers(d["ingredients"], offer_map)
         d["my_vote"] = mine.get(r["id"])
         # verdeckt: die Stimme des anderen gibt es erst nach der eigenen
         d["partner_vote"] = theirs.get(r["id"]) if r["id"] in mine else None
@@ -293,8 +328,11 @@ def matches_for(user: str) -> dict:
         vmap.setdefault(v["recipe_id"], {})[v["user"]] = v["vote"]
     base = mealie.base_url()
     cb_ids = set()
+    ex_all = llm.extras_for([r["recipe_id"] for r in cb_rows] + [r["id"] for r in deck_rows])
     for r in cb_rows:
         d = dict(r)
+        if ex_all.get(d["recipe_id"], {}).get("title_de"):
+            d["title"] = ex_all[d["recipe_id"]]["title_de"]
         cb_ids.add(d["recipe_id"])
         d["mealie_link"] = mealie.recipe_link(d["mealie_slug"]) if base and d["mealie_slug"] else None
         d["votes"] = vmap.get(d["recipe_id"], {})
@@ -311,7 +349,10 @@ def matches_for(user: str) -> dict:
             if r["id"] in cb_ids:
                 continue
             if v.get(user) in ("yes", "heart") and partner not in v:
-                out["waiting_partner"].append(dict(r))
+                item = dict(r)
+                if ex_all.get(r["id"], {}).get("title_de"):
+                    item["title"] = ex_all[r["id"]]["title_de"]
+                out["waiting_partner"].append(item)
             if partner in v and user not in v:
                 out["partner_waiting_count"] += 1
     return out
@@ -319,10 +360,19 @@ def matches_for(user: str) -> dict:
 
 # ---------- Zeitplan ----------
 
+OFFER_HOUR = int(os.environ.get("OFFER_HOUR", "5"))
+
+
 def _scheduler():
+    last_offer_day = None
     while True:
         try:
             now = dt.datetime.now()
+            if now.hour >= OFFER_HOUR and last_offer_day != now.date():
+                last_offer_day = now.date()
+                upd = offers.status().get("updated_at")
+                if not upd or time.time() - upd > 20 * 3600:
+                    offers.refresh()
             if now.weekday() == DECK_WEEKDAY and now.hour >= DECK_HOUR:
                 res = create_deck()
                 if res.get("created"):

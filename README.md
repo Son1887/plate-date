@@ -31,7 +31,9 @@ Selbst gehostet · Docker · für Synology/Portainer gemacht
 - **Karte umdrehen**: ein Tipp zeigt Zutaten, Zubereitung und den Link zum Original
 - **Verdeckt abstimmen**: die Stimme des anderen ist erst sichtbar, wenn man selbst abgestimmt hat
 - **Matches-Übersicht**: Treffer der Woche, „Wartet auf …“, eure Stimmen und frühere Wochen
-- **Mealie-Anbindung**: Matches und Herz-Rezepte werden per URL importiert und mit dem Tag „Plate Date“ versehen
+- **Angebote**: täglich die aktuellen Angebote von REWE, Aldi Süd und Edeka für eure Postleitzahl; Rezepte mit Angebotszutaten werden bevorzugt und zeigen „Im Angebot: …“
+- **Sprachmodell**: übersetzt englische Rezepte, schlägt für Fleischrezepte eine fleischfreie Alternative vor und schätzt ein, ob sich der Monsieur Cuisine lohnt
+- **Mealie-Anbindung**: Matches und Herz-Rezepte werden importiert, mit Tag „Plate Date“, deutscher Fassung, Monsieur-Cuisine-Version als zweiter Abschnitt und der Fleisch-Alternative als Notiz
 - **Rezept-Pool**: liest Rezepte von ausgewählten Seiten ein, erkennt vegetarisch, Fleisch und Fisch, nimmt nur Hauptgerichte (keine Kekse, Kuchen oder Getränke), filtert lange Rezepte und Doppelte
 - **Schnell unter der Woche**: mindestens 15 der 20 Rezepte dauern höchstens 30 Minuten
 - **Als App aufs Handy**: über „Zum Home-Bildschirm“ mit eigenem Symbol
@@ -103,6 +105,11 @@ Anpassbar in [`app/sites.py`](app/sites.py).
 | `VEG_SHARE` | 0.8 | Anteil vegetarischer Rezepte im Pool |
 | `MAX_TIME_MIN` | 60 | maximale Gesamtzeit in Minuten |
 | `REQUEST_DELAY_SEC` | 4 | Pause zwischen zwei Abrufen |
+| `OFFER_ZIP` | 50226 | Postleitzahl für die Angebote |
+| `OFFER_RETAILERS` | REWE,ALDI SÜD,EDEKA | Händler, deren Angebote zählen |
+| `OFFER_HOUR` | 5 | Angebote werden täglich ab dieser Uhrzeit aktualisiert |
+| `ANTHROPIC_API_KEY` | leer | Schlüssel fürs Sprachmodell (Übersetzung, Alternative, Monsieur Cuisine) |
+| `ANTHROPIC_MODEL` | claude-haiku-5-5 | verwendetes Modell |
 | `FLARESOLVERR_URL` | `http://plate-date-flaresolverr:8191` | FlareSolverr für Seiten mit Bot-Schutz (REWE); läuft im Stack mit |
 
 ## Fahrplan
@@ -110,9 +117,9 @@ Anpassbar in [`app/sites.py`](app/sites.py).
 - [x] Rezept-Pool von ausgewählten Seiten
 - [x] Swipen zu zweit mit verdeckter Abstimmung
 - [x] Mealie-Anbindung
-- [ ] Übersetzung englischer Rezepte, fleischfreie Alternative für Fleischrezepte
-- [ ] Monsieur-Cuisine-Version der Schritte, wo sie sich lohnt
-- [ ] Angebote von REWE, Aldi und Edeka einbeziehen
+- [x] Übersetzung englischer Rezepte, fleischfreie Alternative für Fleischrezepte
+- [x] Monsieur-Cuisine-Version der Schritte, wo sie sich lohnt
+- [x] Angebote von REWE, Aldi und Edeka einbeziehen (über Marktguru)
 
 ## Technik
 
