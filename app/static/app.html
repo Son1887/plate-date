@@ -19,10 +19,14 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;overscroll-behavior:none}
+/* Seite fixieren: auf dem iPhone schwimmt sonst der ganze Bildschirm beim Wischen mit */
+body{position:fixed;inset:0;width:100%;overflow:hidden}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:var(--terra-ink)}
-.shell{max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.shell{max-width:480px;margin:0 auto;height:100%;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.card,.card *{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.back .inner{overscroll-behavior:contain}
 main{flex:1;min-height:0;display:flex;flex-direction:column}
 .view{flex:1;min-height:0;display:none;flex-direction:column}
 .view.on{display:flex}
@@ -377,6 +381,13 @@ function attachDrag(el, r) {
     else reset();
   });
   el.addEventListener('pointercancel', () => { if (!el._gone) reset(); });
+  // Safari: Browser-Scrollen/Federn auf der Karte aktiv unterbinden (außer Zutatenliste auf der Rückseite)
+  el.addEventListener('touchmove', e => {
+    const inList = el.classList.contains('flipped') && e.target.closest('.inner');
+    if (dragging || !inList) e.preventDefault();
+  }, {passive: false});
+  el.addEventListener('dragstart', e => e.preventDefault());
+  el.addEventListener('contextmenu', e => e.preventDefault());
 }
 function fling(el, r, choice) {
   if (el._gone) return;
@@ -538,6 +549,7 @@ async function loadSettings() {
 
 // ---------- Start ----------
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+$('#v-swipe').addEventListener('touchmove', e => { if (!e.target.closest('.card.flipped .inner')) e.preventDefault(); }, {passive: false});
 async function start() {
   try {
     const m = await api('/api/me'); me = m.user; partner = m.partner;
