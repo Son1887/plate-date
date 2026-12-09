@@ -36,16 +36,20 @@ def current_user(request: Request) -> str:
 
 # ---------- Seiten ----------
 
+NO_CACHE = {"Cache-Control": "no-cache, must-revalidate"}
+
+
 @app.get("/")
 def app_page():
-    return FileResponse(os.path.join(STATIC, "app.html"))
+    # immer frisch laden, damit nach einem Update sofort die neue Version erscheint
+    return FileResponse(os.path.join(STATIC, "app.html"), headers=NO_CACHE)
 
 
 @app.get("/pool")
 def pool_page(request: Request):
     if not deck.user_for(request.cookies.get(COOKIE)):
         return RedirectResponse("/")
-    return FileResponse(os.path.join(STATIC, "pool.html"))
+    return FileResponse(os.path.join(STATIC, "pool.html"), headers=NO_CACHE)
 
 
 @app.get("/manifest.webmanifest")
