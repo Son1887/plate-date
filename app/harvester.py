@@ -35,6 +35,8 @@ PER_SITE_LIMIT = int(os.environ.get("PER_SITE_LIMIT", "70"))
 VEG_SHARE = float(os.environ.get("VEG_SHARE", "0.8"))
 MAX_TIME = int(os.environ.get("MAX_TIME_MIN", "60"))
 DELAY = float(os.environ.get("REQUEST_DELAY_SEC", "4"))
+# Optional: FlareSolverr für Seiten mit Bot-Schutz, z. B. http://192.168.178.136:8191
+FLARESOLVERR_URL = os.environ.get("FLARESOLVERR_URL", "").strip().rstrip("/")
 MAX_CATEGORY_PAGES = int(os.environ.get("MAX_CATEGORY_PAGES", "15"))
 MAX_SITEMAPS = int(os.environ.get("MAX_SITEMAPS", "15"))
 
@@ -101,6 +103,7 @@ class Fetcher:
         self.client = httpx.Client(headers=HEADERS, follow_redirects=True, timeout=25)
         self.last = 0.0
         self.last_status = None
+        self.flare_hosts: set[str] = set()
         self.robots: dict[str, urllib.robotparser.RobotFileParser] = {}
 
     def _wait(self):
@@ -117,6 +120,12 @@ class Fetcher:
             try:
                 self._wait()
                 r = self.client.get(base + "/robots.txt")
+                if r.status_code in (403, 429, 503) and FLARESOLVERR_URL:
+                    r = self._get_flare(base + "/robots.txt") or r
+                    if r.status_code == 200:
+                        # Chrome zeigt Textdateien in <pre> an
+                        pre = BeautifulSoup(r.text, "html.parser").find("pre")
+                        r.text = pre.get_text() if pre else BeautifulSoup(r.text, "html.parser").get_text("\n")
                 lines = r.text.splitlines() if r.status_code == 200 else []
                 rp.parse(lines)
                 rp.sitemaps_found = [  # type: ignore[attr-defined]
@@ -134,7 +143,12 @@ class Fetcher:
         except Exception:  # noqa: BLE001
             return True
 
-    def get(self, url: str) -> httpx.Response | None:
+    def get(self, url: str):
+        """Holt eine Seite. Sperrt die Seite automatische Abrufe (403/429/503) und ist
+        FlareSolverr eingerichtet, wird über FlareSolverr (echter Chrome) abgerufen."""
+        host = urlparse(url).netloc
+        if FLARESOLVERR_URL and host in self.flare_hosts:
+            return self._get_flare(url)
         self._wait()
         self.last_status = None
         try:
@@ -145,7 +159,46 @@ class Fetcher:
             log.info("HTTP %s für %s", r.status_code, url)
         except Exception as e:  # noqa: BLE001
             log.info("Fehler bei %s: %s", url, e)
+        if FLARESOLVERR_URL and self.last_status in (403, 429, 503):
+            res = self._get_flare(url)
+            if res is not None:
+                self.flare_hosts.add(host)
+                STATUS.note(f"{host} sperrt direkte Abrufe – nutze ab jetzt FlareSolverr")
+            return res
         return None
+
+    def _get_flare(self, url: str):
+        self._wait()
+        try:
+            r = httpx.post(f"{FLARESOLVERR_URL}/v1", timeout=90, json={
+                "cmd": "request.get", "url": url, "maxTimeout": 60000})
+            data = r.json()
+            sol = data.get("solution") or {}
+            status = sol.get("status")
+            self.last_status = status
+            if data.get("status") == "ok" and status == 200:
+                return FlareResponse(sol.get("url") or url, sol.get("response") or "")
+            log.info("FlareSolverr: HTTP %s für %s (%s)", status, url, data.get("message"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("FlareSolverr nicht erreichbar: %s", e)
+            self.last_status = "FlareSolverr nicht erreichbar"
+        return None
+
+
+class FlareResponse:
+    """Minimaler Ersatz für httpx.Response mit dem Ergebnis von FlareSolverr."""
+
+    def __init__(self, url: str, html: str):
+        self.url = url
+        self.status_code = 200
+        # Chrome zeigt XML (Sitemaps) in einer HTML-Hülle an – Inhalt wieder herausholen
+        if "<urlset" not in html and "<sitemapindex" not in html and ("&lt;urlset" in html or "&lt;sitemapindex" in html):
+            from html import unescape
+            body = BeautifulSoup(html, "html.parser")
+            pre = body.find("pre")
+            html = unescape(pre.get_text() if pre else body.get_text())
+        self.text = html
+        self.content = html.encode("utf-8")
 
 
 def same_site(url: str, base: str) -> bool:
@@ -431,8 +484,9 @@ def test_url(url: str) -> dict:
     r = f.get(url)
     if not r:
         st = f.last_status
-        why = (f"HTTP {st} – die Seite blockiert automatische Abrufe" if st in (401, 403, 429, 503)
-               else f"HTTP {st}" if st else "keine Verbindung")
+        why = (f"HTTP {st} – die Seite blockiert automatische Abrufe"
+               + ("" if FLARESOLVERR_URL else "; FLARESOLVERR_URL setzen") if st in (401, 403, 429, 503)
+               else f"HTTP {st}" if isinstance(st, int) else (st or "keine Verbindung"))
         return {**out, "ok": False, "reason": f"Seite nicht erreichbar ({why})"}
     recipe, reason = extract(r.text, str(r.url), site)
     if not recipe:
