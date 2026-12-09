@@ -6,21 +6,36 @@ plus eindeutige Wörter im Titel (Kekse, Torte, Smoothie …).
 import re
 
 # Kategorie/Schlagwort zeigt klar ein Hauptgericht an → immer erlaubt
-MAIN_HINTS = ("hauptgericht", "hauptspeise", "hauptmahlzeit", "abendessen", "mittagessen",
-              "main course", "main dish", "mains", "dinner")
+MAIN_HINTS = ("hauptgericht", "hauptspeise", "hautspeise", "hauptmahlzeit", "abendessen",
+              "mittagessen", "main course", "main dish", "mains", "dinner")
 
-# Kategorien, die kein Abendessen sind
-BAD_CATEGORIES = (
-    "dessert", "nachspeise", "nachtisch", "süßspeise", "süsses", "süßes", "kuchen", "torte",
-    "gebäck", "backen", "kekse", "plätzchen", "weihnachtsbäckerei", "getränk", "drink",
-    "cocktail", "frühstück", "breakfast", "snack", "beilage", "side", "dip", "soße", "sauce",
-    "dressing", "brot", "aufstrich", "marmelade", "konfitüre", "baking", "cake", "cookie",
-    "sweet", "pudding", "eis", "smoothie",
-)
+# Kategorie-Wörter, die immer gegen ein Abendessen sprechen (ganze Wörter, auch Plural)
+STRONG_BAD = {
+    "dessert", "nachspeise", "nachtisch", "süßspeise", "süßes", "süsses", "kuchen", "torte",
+    "gebäck", "kleingebäck", "backen", "kekse", "keks", "plätzchen", "weihnachtsbäckerei",
+    "getränk", "drink", "cocktail", "mocktail", "frühstück", "breakfast", "cake", "cookie",
+    "brownie", "muffin", "marmelade", "konfitüre", "smoothie", "juice", "baking", "sweets",
+}
+# Nur aussagekräftig, wenn die Kategorie kurz ist (keine Schlagwort-Wolke wie bei madamecuisine)
+WEAK_BAD = {
+    "beilage", "side", "dip", "sauce", "soße", "dressing", "brot", "aufstrich", "snack",
+    "brunch", "brotzeit", "pudding", "eis", "gravy",
+}
+
+
+def _tokens(category: str) -> list[list[str]]:
+    items = [i.strip().lower() for i in re.split(r"[,;|/&]", category or "") if i.strip()]
+    return [re.findall(r"[\wäöüß-]+", i) for i in items]
+
+
+def _matches(token: str, words: set[str]) -> bool:
+    candidates = {token, token[:-1], token[:-2]} if len(token) > 4 else {token}
+    return any(c in words for c in candidates)
+
 
 # Titelwörter, die eindeutig nicht ins Abendessen gehören (Wortanfänge)
 BAD_TITLE = re.compile(
-    r"\b(keks|plätzchen|cookie|torte|törtchen|muffin|brownie|cupcake|tiramisu|pudding|mousse|"
+    r"\b(keks|plätzchen|cookie|torte\b|torten\b|törtchen|muffin|brownie|cupcake|tiramisu|pudding|mousse|"
     r"sorbet|eis\b|eiscreme|smoothie|cocktail|likör|punsch|glühwein|limonade|sirup|marmelade|"
     r"konfitüre|granola|müsli|porridge|overnight oats|lebkuchen|stollen|spekulatius|makrone|"
     r"zimtschnecke|zimtstern|vanillekipferl|waffel|kompott|crumble|cheesecake|käsekuchen|"
@@ -32,7 +47,7 @@ BAD_TITLE = re.compile(
 )
 
 # Zusammengesetzte Wörter, die auf Süßes/Gebackenes enden (Bananenbrot, Apfelkuchen …)
-BAD_SUFFIX = re.compile(r"\w(brot|kuchen|torte|kekse|plätzchen|muffins?|schnitten|riegel|kipferl|gebäck)\b", re.I)
+BAD_SUFFIX = re.compile(r"\w(brot|kuchen|torte|kekse|plätzchen|muffins?|schnitten|riegel|kipferl|gebäck|dip|dressing|aufstrich|sauce|soße|chutney|pesto)\b", re.I)
 
 # Herzhafte Kuchen/Tartes sind erlaubt
 SAVORY_EXCEPTIONS = re.compile(
@@ -49,13 +64,18 @@ def check(title: str, category: str = "", keywords: str = "") -> str | None:
         return None
     if SAVORY_EXCEPTIONS.search(title or ""):
         return None
-    for bad in BAD_CATEGORIES:
-        if re.search(rf"\b{re.escape(bad)}", cat):
-            return f"kein Hauptgericht (Kategorie: {category.strip()[:40]})"
-    m = BAD_TITLE.search(title or "")
+    items = _tokens(category)
+    short = len(items) <= 3
+    for toks in items:
+        for t in toks:
+            if _matches(t, STRONG_BAD) or (short and _matches(t, WEAK_BAD)):
+                return f"kein Hauptgericht (Kategorie: {t})"
+    # Nur der Hauptteil des Titels zählt: „Ofengemüse mit Kräuterdip“ ist ein Hauptgericht
+    head = re.split(r"\s(?:mit|und|an|auf|dazu|with|and|&|\+)\s", title or "", maxsplit=1, flags=re.I)[0]
+    m = BAD_TITLE.search(head)
     if m:
         return f"kein Hauptgericht ({m.group(0).strip()})"
-    m = BAD_SUFFIX.search(title or "")
+    m = BAD_SUFFIX.search(head)
     if m:
         return f"kein Hauptgericht ({m.group(1)})"
     if not cat and any(re.search(rf"\b{b}\b", kw) for b in ("dessert", "kuchen", "kekse", "plätzchen", "backen", "getränk")):

@@ -59,7 +59,7 @@ Der Rezept-Pool liest die strukturierten Rezeptdaten der Seiten aus, langsam, mi
 
 ### Rezeptquellen
 
-lecker.de · essen-und-trinken.de · eatsmarter.de · emmikochteinfach.de · madamecuisine.de · malteskitchen.de · foodwithlove.de · jamieoliver.com · hellofresh.de · rewe.de · foodboom.de
+lecker.de · essen-und-trinken.de · eatsmarter.de · emmikochteinfach.de · madamecuisine.de · malteskitchen.de · jamieoliver.com · hellofresh.de · rewe.de · foodboom.de
 
 Anpassbar in [`app/sites.py`](app/sites.py).
 

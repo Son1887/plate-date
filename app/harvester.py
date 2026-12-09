@@ -8,6 +8,7 @@ Ablauf je Seite:
 Es wird langsam (mit Pause zwischen den Abrufen) und gemäß robots.txt gelesen.
 """
 import gzip
+import json
 import logging
 import os
 import random
@@ -99,6 +100,7 @@ class Fetcher:
     def __init__(self):
         self.client = httpx.Client(headers=HEADERS, follow_redirects=True, timeout=25)
         self.last = 0.0
+        self.last_status = None
         self.robots: dict[str, urllib.robotparser.RobotFileParser] = {}
 
     def _wait(self):
@@ -134,8 +136,10 @@ class Fetcher:
 
     def get(self, url: str) -> httpx.Response | None:
         self._wait()
+        self.last_status = None
         try:
             r = self.client.get(url)
+            self.last_status = r.status_code
             if r.status_code == 200:
                 return r
             log.info("HTTP %s für %s", r.status_code, url)
@@ -207,6 +211,7 @@ def collect_from_categories(f: Fetcher, site: dict) -> list[str]:
             seen_pages.add(page)
             r = f.get(page)
             if not r:
+                STATUS.note(f"{site['name']}: Übersichtsseite nicht abrufbar (HTTP {f.last_status}): {page}")
                 continue
             links = links_on_page(r.text, str(r.url))
             urls += [l for l in links if looks_like_recipe(l, site) and l not in seen_pages]
@@ -244,6 +249,7 @@ def collect_from_sitemaps(f: Fetcher, site: dict) -> list[str]:
         seen.add(sm)
         r = f.get(sm)
         if not r:
+            STATUS.note(f"{site['name']}: Sitemap nicht abrufbar (HTTP {f.last_status}): {sm}")
             continue
         children, locs = parse_sitemap(r.content)
         # Kinder-Sitemaps ohne erkennbaren Rezeptbezug nur, wenn keine mit Bezug existieren
@@ -262,6 +268,32 @@ def german_yields(y):
     return re.sub(r"\bitems?\b", "Stück", y)
 
 
+def fallback_title(html: str) -> str:
+    """Titel aus JSON-LD (Recipe.name), og:title oder <h1>, falls der Ausleser keinen findet."""
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(tag.string or "")
+        except Exception:  # noqa: BLE001
+            continue
+        stack = data if isinstance(data, list) else [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack += d
+            elif isinstance(d, dict):
+                types = d.get("@type")
+                types = types if isinstance(types, list) else [types]
+                if "Recipe" in types and isinstance(d.get("name"), str) and d["name"].strip():
+                    return d["name"].strip()
+                stack += [v for v in d.values() if isinstance(v, (list, dict))]
+    og = soup.find("meta", property="og:title")
+    if og and og.get("content"):
+        return re.split(r"\s[|–-]\s", og["content"].strip())[0]
+    h1 = soup.find("h1")
+    return h1.get_text(" ", strip=True) if h1 else ""
+
+
 def extract(html: str, url: str, site: dict) -> tuple[dict | None, str]:
     try:
         s = scrape_html(html, org_url=url, supported_only=False)
@@ -278,6 +310,8 @@ def extract(html: str, url: str, site: dict) -> tuple[dict | None, str]:
     title = safe(s.title, "")
     ingredients = [i.strip() for i in safe(s.ingredients, []) if i and i.strip()]
     steps = [i.strip() for i in safe(s.instructions_list, []) if i and i.strip()]
+    if not title:
+        title = fallback_title(html)
     title = re.sub(r"\s+Rezept$", "", title.strip())
     if not title:
         return None, "kein Titel"
@@ -357,7 +391,8 @@ def harvest_site(f: Fetcher, site: dict):
             STATUS.checked += 1
         r = f.get(url)
         if not r:
-            db.log_attempt(url, site["key"], "fehler", "nicht erreichbar")
+            db.log_attempt(url, site["key"], "fehler",
+                           f"nicht erreichbar (HTTP {f.last_status})" if f.last_status else "nicht erreichbar")
             continue
         recipe, reason = extract(r.text, str(r.url), site)
         if not recipe:
@@ -395,7 +430,10 @@ def test_url(url: str) -> dict:
            "robots_ok": f.allowed(site["base"], url)}
     r = f.get(url)
     if not r:
-        return {**out, "ok": False, "reason": "Seite nicht erreichbar (gesperrt oder Fehler)"}
+        st = f.last_status
+        why = (f"HTTP {st} – die Seite blockiert automatische Abrufe" if st in (401, 403, 429, 503)
+               else f"HTTP {st}" if st else "keine Verbindung")
+        return {**out, "ok": False, "reason": f"Seite nicht erreichbar ({why})"}
     recipe, reason = extract(r.text, str(r.url), site)
     if not recipe:
         return {**out, "ok": False, "reason": reason}

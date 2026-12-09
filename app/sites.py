@@ -16,13 +16,6 @@ SITES = [
         "recipe_pattern": r"^/[a-z0-9-]+-\d+\.html$",
     },
     {
-        "key": "foodwithlove",
-        "name": "foodwithlove.de",
-        "base": "https://www.foodwithlove.de",
-        "lang": "de",
-        "start_urls": ["https://www.foodwithlove.de/rezepte/veggie"],
-    },
-    {
         "key": "emmi",
         "name": "emmikochteinfach.de",
         "base": "https://emmikochteinfach.de",
@@ -100,5 +93,7 @@ SITES += [
         "start_urls": [],
     },
 ]
+
+# foodwithlove.de wurde entfernt: die Seiten enthalten keine auslesbaren Rezeptdaten.
 
 SITES_BY_KEY = {s["key"]: s for s in SITES}
