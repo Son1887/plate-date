@@ -103,7 +103,7 @@ Anpassbar in [`app/sites.py`](app/sites.py).
 | `VEG_SHARE` | 0.8 | Anteil vegetarischer Rezepte im Pool |
 | `MAX_TIME_MIN` | 60 | maximale Gesamtzeit in Minuten |
 | `REQUEST_DELAY_SEC` | 4 | Pause zwischen zwei Abrufen |
-| `FLARESOLVERR_URL` | leer | z. B. `http://192.168.178.136:8191` – für Seiten mit Bot-Schutz (REWE) |
+| `FLARESOLVERR_URL` | `http://plate-date-flaresolverr:8191` | FlareSolverr für Seiten mit Bot-Schutz (REWE); läuft im Stack mit |
 
 ## Fahrplan
 

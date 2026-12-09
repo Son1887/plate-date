@@ -7,7 +7,7 @@ services:
       - "8520:8520"
     environment:
       - TZ=Europe/Berlin
-      # Rezepte je Quelle (8 Quellen x 70 = ca. 560 Rezepte)
+      # Rezepte je Quelle (10 Quellen x 70 = ca. 700 Rezepte)
       - PER_SITE_LIMIT=${PER_SITE_LIMIT:-70}
       # Anteil vegetarischer Rezepte je Quelle
       - VEG_SHARE=${VEG_SHARE:-0.8}
@@ -15,8 +15,8 @@ services:
       - MAX_TIME_MIN=${MAX_TIME_MIN:-60}
       # Pause zwischen zwei Abrufen in Sekunden (schont die Seiten)
       - REQUEST_DELAY_SEC=${REQUEST_DELAY_SEC:-4}
-      # Optional: FlareSolverr für Seiten mit Bot-Schutz (z. B. REWE)
-      - FLARESOLVERR_URL=${FLARESOLVERR_URL:-}
+      # FlareSolverr für Seiten mit Bot-Schutz (z. B. REWE) – läuft im selben Stack
+      - FLARESOLVERR_URL=${FLARESOLVERR_URL:-http://plate-date-flaresolverr:8191}
       # Wer swipt (PIN leer = Anmeldung ohne PIN)
       - USER1_NAME=${USER1_NAME:-Sebastian}
       - USER1_PIN=${USER1_PIN:-}
@@ -36,6 +36,17 @@ services:
       - MEALIE_TAG=${MEALIE_TAG:-Plate Date}
     volumes:
       - plate_date_data:/data
+    depends_on:
+      - plate-date-flaresolverr
+
+  plate-date-flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: plate-date-flaresolverr
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+      - LOG_LEVEL=info
+    # kein Port nach außen: nur Plate Date im selben Stack greift darauf zu
 
 volumes:
   plate_date_data:
